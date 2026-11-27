@@ -1,6 +1,6 @@
 {
   "name": "devbrief-mcp",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "MCP-controlled local workbench for incremental task onboarding, decision-first code review, and regression evidence tracking in AI-assisted development",
   "author": "asero",
   "type": "module",
