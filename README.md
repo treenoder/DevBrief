@@ -1,0 +1,111 @@
+# DevBrief (`devbrief-mcp`)
+
+[![npm version](https://img.shields.io/npm/v/devbrief-mcp.svg)](https://www.npmjs.com/package/devbrief-mcp)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D18.18-brightgreen.svg)](https://nodejs.org)
+
+**Stop working blind with AI coding agents.**
+
+`devbrief-mcp` is a **100% local, zero-LLM-key MCP workbench** controlled by external coding agents (like **Cursor**). Instead of dumping huge diffs and walls of text into a narrow chat sidebar, your agent drives a structured local Web UI across the three stages of every engineering task:
+
+1. **Incremental Context Onboarding (Phase 0)** — 1-screen executive overview, live AS-IS / TO-BE Mermaid diagrams, bite-sized walkthrough steps written like onboarding a beginner (cause → effect), inline clickable glossary terms, **Blast Radius & Invariants**, and Open Questions before writing a single line of code.
+2. **Decision-First Code Review** — Changes grouped by behavioral impact & risk (`contract`, `database`, `business_logic`, `agent_decision`, `new_stack_bridge`) with boilerplate collapsed by default. Includes a **Stack Bridge** callout (e.g., translating C# / EF Core idioms into Python / SQLAlchemy mental models) and `cursor://file/...` deep links.
+3. **Regression Control & Evidence Pack** — Verification matrix covering both new requirements and Blast Radius regression checks, with Before/After browser screenshots, API responses, SQL query results, logs, and living-documentation update proposals.
+
+> **Why zero LLM keys?** All intelligence stays inside your existing corporate Cursor / MCP setup (with your own Azure DevOps, DB, and codebase access). `devbrief-mcp` runs purely locally on `127.0.0.1` with local JSON + asset storage (`~/.devbrief/data`).
+
+---
+
+## How the Loop Works
+
+```text
+Cursor Agent (LLM + ADO/DB/Codebase)
+        │  MCP tools (stdio)
+        ▼
+  devbrief mcp  ──► Local Store (~/.devbrief/data)
+        │  SSE live updates
+        ▼
+  Local Web UI (http://127.0.0.1:4310)
+        │  "Explain simpler", Approve Invariants, Review Verdicts, Recheck Evidence
+        └──► devbrief_get_human_feedback ──► Cursor Agent
+```
+
+---
+
+## Quick Start
+
+### 1. Install globally
+```bash
+npm install -g devbrief-mcp
+```
+
+### 2. Initialize in your workspace / monorepo
+```bash
+cd /path/to/your-monorepo
+devbrief init
+```
+This creates:
+- `.cursor/rules/devbrief-workflow.mdc` — agent protocol for onboarding, decision-first review, and evidence packs;
+- registers `"devbrief"` (`command: "devbrief"`, `args: ["mcp"]`) in `.cursor/mcp.json`.
+
+*(Tip for corporate repos: add `.cursor/rules/devbrief-workflow.mdc` and `.cursor/mcp.json` to `.git/info/exclude` if you want to keep them local without touching `.gitignore`.)*
+
+Reload MCP servers in **Cursor Settings → MCP** (you should see `devbrief` with **18 tools** and **3 prompts**).
+
+### 3. Try the interactive demo (Python + C# monorepo example)
+```bash
+devbrief demo
+```
+Opens `http://127.0.0.1:4310/?session=PBI-48210` with sample AS-IS/TO-BE diagrams, walkthrough, glossary, C#→Python review cards, and Before/After evidence.
+
+---
+
+## CLI Commands
+
+| Command | Description |
+| --- | --- |
+| `devbrief mcp [--port 4310]` | Run as stdio MCP server for Cursor (auto-starts local Web UI if not running, or syncs with existing UI) |
+| `devbrief ui [--port 4310]` | Open the local Web UI manually |
+| `devbrief init [dir]` | Generate Cursor rules and add `devbrief` to `.cursor/mcp.json` |
+| `devbrief demo` | Seed a realistic Python + C# demo PBI session and open Web UI |
+| `devbrief status` | Print data directory, UI server status, and active sessions |
+
+**Environment variables:**
+- `DEVBRIEF_PORT` — Local UI port (default: `4310`)
+- `DEVBRIEF_DATA_DIR` — Custom storage directory (default: `~/.devbrief/data`)
+
+---
+
+## MCP Surface (Full Agent Control)
+
+### Tools (18)
+- **Workspace & Sessions:** `devbrief_scan_workspace`, `devbrief_git_diff_summary`, `devbrief_create_session`, `devbrief_list_sessions`, `devbrief_get_session`, `devbrief_update_status`
+- **Context Onboarding:** `devbrief_set_overview`, `devbrief_upsert_walkthrough`, `devbrief_upsert_glossary`, `devbrief_set_blast_radius`, `devbrief_upsert_open_questions`
+- **Decision-First Review:** `devbrief_publish_review`, `devbrief_resolve_review_card`
+- **Regression & Evidence:** `devbrief_set_verification_plan`, `devbrief_attach_evidence`, `devbrief_propose_doc_updates`
+- **Human ↔ Agent Sync:** `devbrief_get_human_feedback`, `devbrief_reply_to_feedback`
+
+### Prompts (3)
+- `start-pbi-onboarding`
+- `prepare-behavioral-review`
+- `run-regression-and-evidence`
+
+---
+
+## Daily Workflow with Cursor
+
+1. **Start a task (Phase 0 — Onboarding):**
+   > *"Take PBI #12345 from Azure DevOps. Scan the monorepo, read relevant root docs, impacted services in `/repos`, and check the DB schema. Create a `devbrief` session and build an incremental onboarding guide + Blast Radius. Do not edit code yet; send me the UI link."*
+2. **Review & clarify in the browser:**
+   Walk through each step, click highlighted glossary terms, hit **Explain simpler** on anything unclear, answer Open Questions, and approve invariants. Click **Prompt for Cursor** in the header to copy the exact handoff prompt.
+3. **Decision-First Code Review:**
+   > *"Publish a decision-first review in `devbrief` (group by risk, translate unfamiliar C# patterns to Python mental models, collapse boilerplate)."*
+4. **Verification & Regression Pack:**
+   > *"Start services locally, verify the feature and Blast Radius regressions, attach screenshots and SQL/API checks to `devbrief`, and propose doc updates."*
+
+---
+
+## License
+
+MIT
+
