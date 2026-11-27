@@ -3,6 +3,14 @@
   "version": "0.1.2",
   "description": "MCP-controlled local workbench for incremental task onboarding, decision-first code review, and regression evidence tracking in AI-assisted development",
   "author": "asero",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/treenoder/DevBrief.git"
+  },
+  "homepage": "https://github.com/treenoder/DevBrief#readme",
+  "bugs": {
+    "url": "https://github.com/treenoder/DevBrief/issues"
+  },
   "type": "module",
   "bin": {
     "devbrief": "dist/cli.js"
