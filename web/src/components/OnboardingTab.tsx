@@ -6,23 +6,36 @@ import {
   ChevronDown,
   ChevronRight,
   Code2,
+  Edit3,
   HelpCircle,
+  Info,
   Layers,
   MessageSquarePlus,
+  Plus,
+  RotateCcw,
   Send,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
-import type { DevBriefSession, GlossaryTerm } from '../types';
+import type { DevBriefSession, GlossaryTerm, RiskLevel } from '../types';
 import type { Translations } from '../i18n';
 import { api, buildCursorUri } from '../api';
 import { MermaidView } from './MermaidView';
 import { GlossaryText } from './GlossaryText';
+import { Tooltip } from './Tooltip';
 
 interface OnboardingTabProps {
   session: DevBriefSession;
   theme: 'dark' | 'light';
   t: Translations;
+  showTips: boolean;
+  onToggleTips: () => void;
   onUpdate: (session: DevBriefSession) => void;
+  onNotify: (
+    msg: string,
+    tone?: 'info' | 'success' | 'warning',
+    undo?: { label?: string; action: () => Promise<void> | void }
+  ) => void;
 }
 
 const RISK_BADGE: Record<string, string> = {
@@ -32,14 +45,31 @@ const RISK_BADGE: Record<string, string> = {
   low: 'badge-neutral',
 };
 
-export const OnboardingTab: React.FC<OnboardingTabProps> = ({ session, theme, t, onUpdate }) => {
+export const OnboardingTab: React.FC<OnboardingTabProps> = ({
+  session,
+  theme,
+  t,
+  showTips,
+  onToggleTips,
+  onUpdate,
+  onNotify,
+}) => {
   const [diagramMode, setDiagramMode] = useState<'both' | 'asis' | 'tobe'>('both');
+  const [showAllServices, setShowAllServices] = useState(false);
   const [expandedTech, setExpandedTech] = useState<Record<string, boolean>>({});
   const [selectedGlossary, setSelectedGlossary] = useState<GlossaryTerm | null>(null);
   const [askStepId, setAskStepId] = useState<string | null>(null);
   const [askText, setAskText] = useState('');
+  const [editingFbId, setEditingFbId] = useState<string | null>(null);
+  const [editingFbText, setEditingFbText] = useState('');
   const [customAnswers, setCustomAnswers] = useState<Record<string, string>>({});
   const [glossarySearch, setGlossarySearch] = useState('');
+  const [showAddInvariant, setShowAddInvariant] = useState(false);
+  const [invService, setInvService] = useState('');
+  const [invArea, setInvArea] = useState('');
+  const [invRule, setInvRule] = useState('');
+  const [invBreak, setInvBreak] = useState('');
+  const [invRisk, setInvRisk] = useState<RiskLevel>('high');
   const [busy, setBusy] = useState(false);
 
   const understoodCount = session.walkthrough.filter((w) => w.humanUnderstood).length;
@@ -67,9 +97,18 @@ export const OnboardingTab: React.FC<OnboardingTabProps> = ({ session, theme, t,
         kind: 'explain_simpler',
         message: askText.trim(),
       });
+      const created = updated.feedback[updated.feedback.length - 1];
       onUpdate(updated);
       setAskText('');
       setAskStepId(null);
+      onNotify(t.toastQuestionQueued, 'warning', {
+        label: t.undo,
+        action: async () => {
+          if (!created) return;
+          onUpdate(await api.deleteFeedback(session.id, created.id));
+          onNotify(t.toastQuestionCancelled, 'info');
+        },
+      });
     } finally {
       setBusy(false);
     }
@@ -85,14 +124,59 @@ export const OnboardingTab: React.FC<OnboardingTabProps> = ({ session, theme, t,
         kind: 'explain_simpler',
         message: t.explainTermPrompt(term.term),
       });
+      const created = updated.feedback[updated.feedback.length - 1];
       onUpdate(updated);
+      onNotify(t.toastQuestionQueued, 'warning', {
+        label: t.undo,
+        action: async () => {
+          if (!created) return;
+          onUpdate(await api.deleteFeedback(session.id, created.id));
+          onNotify(t.toastQuestionCancelled, 'info');
+        },
+      });
     } finally {
       setBusy(false);
     }
   };
 
+  const handleCancelFeedback = async (feedbackId: string) => {
+    onUpdate(await api.deleteFeedback(session.id, feedbackId));
+    onNotify(t.toastQuestionCancelled, 'info');
+  };
+
+  const handleSaveFeedbackEdit = async (feedbackId: string) => {
+    if (!editingFbText.trim()) return;
+    onUpdate(await api.updateFeedback(session.id, feedbackId, { message: editingFbText.trim() }));
+    setEditingFbId(null);
+    setEditingFbText('');
+    onNotify(t.toastQuestionUpdated, 'success');
+  };
+
   const handleToggleInvariant = async (id: string, approved: boolean) => {
     onUpdate(await api.updateBlastRadius(session.id, { id, humanApproved: approved }));
+  };
+
+  const handleAddInvariant = async () => {
+    if (!invRule.trim()) return;
+    setBusy(true);
+    try {
+      const updated = await api.addBlastRadius(session.id, {
+        service: invService.trim() || 'custom',
+        area: invArea.trim() || 'Edge case / constraint',
+        riskLevel: invRisk,
+        invariant: invRule.trim(),
+        whatCouldBreak: invBreak.trim() || undefined,
+      });
+      onUpdate(updated);
+      setInvService('');
+      setInvArea('');
+      setInvRule('');
+      setInvBreak('');
+      setShowAddInvariant(false);
+      onNotify(t.toastInvariantAdded, 'success');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleAnswerQuestion = async (id: string, answer: string) => {
@@ -100,8 +184,26 @@ export const OnboardingTab: React.FC<OnboardingTabProps> = ({ session, theme, t,
     onUpdate(await api.answerOpenQuestion(session.id, id, answer.trim()));
   };
 
+  const handleClearAnswer = async (id: string) => {
+    onUpdate(await api.clearOpenQuestion(session.id, id));
+    setCustomAnswers((prev) => ({ ...prev, [id]: '' }));
+  };
+
   const handleApproveSpec = async () => {
-    onUpdate(await api.approveSpec(session.id));
+    const updated = await api.approveSpec(session.id);
+    onUpdate(updated);
+    onNotify(t.toastSpecApproved, 'success', {
+      label: t.undo,
+      action: async () => {
+        onUpdate(await api.unapproveSpec(session.id));
+        onNotify(t.toastSpecReverted, 'info');
+      },
+    });
+  };
+
+  const handleUnapproveSpec = async () => {
+    onUpdate(await api.unapproveSpec(session.id));
+    onNotify(t.toastSpecReverted, 'info');
   };
 
   const filteredGlossary = session.glossary.filter((g) => {
@@ -128,9 +230,26 @@ export const OnboardingTab: React.FC<OnboardingTabProps> = ({ session, theme, t,
     );
   }
 
+  const services = session.overview?.affectedServices || [];
+  const MAX_VISIBLE_SERVICES = 8;
+  const visibleServices = showAllServices ? services : services.slice(0, MAX_VISIBLE_SERVICES);
+
   return (
     <div className="content-container">
-      {/* 1. Executive Overview */}
+      {/* Contextual Guidance Tip Banner */}
+      {showTips && (
+        <div className="tip-banner">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Info size={16} color="var(--accent)" style={{ flexShrink: 0 }} />
+            <span>{t.onboardingTipBanner}</span>
+          </div>
+          <button className="btn btn-sm" onClick={onToggleTips}>
+            {t.hideTips}
+          </button>
+        </div>
+      )}
+
+      {/* 1. Executive Overview — Fixed Full-Width Layout even with many service tags! */}
       {session.overview && (
         <section className="card">
           <div className="card-header">
@@ -138,14 +257,37 @@ export const OnboardingTab: React.FC<OnboardingTabProps> = ({ session, theme, t,
               <Layers size={17} color="var(--accent)" />
               {t.oneScreenMap}
             </h2>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {session.overview.affectedServices.map((svc) => (
-                <span key={svc} className="badge badge-purple">
-                  {svc}
-                </span>
-              ))}
-            </div>
+            {!showTips && (
+              <button className="btn btn-sm" onClick={onToggleTips}>
+                <Info size={12} /> {t.showTips}
+              </button>
+            )}
           </div>
+
+          {services.length > 0 && (
+            <div className="services-strip">
+              <span className="services-strip-label">
+                {t.affectedServicesLabel(services.length)}
+              </span>
+              <div className="services-chip-list">
+                {visibleServices.map((svc) => (
+                  <span key={svc} className="badge badge-purple">
+                    {svc}
+                  </span>
+                ))}
+                {services.length > MAX_VISIBLE_SERVICES && (
+                  <button
+                    className="btn btn-sm"
+                    onClick={() => setShowAllServices((v) => !v)}
+                  >
+                    {showAllServices
+                      ? t.showLess
+                      : t.showMore(services.length - MAX_VISIBLE_SERVICES)}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           <p style={{ margin: '0 0 10px', fontSize: 14.5 }}>
             <GlossaryText
@@ -195,7 +337,7 @@ export const OnboardingTab: React.FC<OnboardingTabProps> = ({ session, theme, t,
             </div>
           )}
 
-          {/* AS-IS / TO-BE Mermaid Diagrams */}
+          {/* AS-IS / TO-BE Mermaid Diagrams with Fullscreen Zoom */}
           {(session.overview.asIsMermaid || session.overview.toBeMermaid) && (
             <div style={{ marginTop: 18 }}>
               <div className="card-header" style={{ marginBottom: 10 }}>
@@ -234,7 +376,12 @@ export const OnboardingTab: React.FC<OnboardingTabProps> = ({ session, theme, t,
                     <div className="badge badge-neutral" style={{ marginBottom: 6 }}>
                       {t.asIsBadge}
                     </div>
-                    <MermaidView code={session.overview.asIsMermaid} theme={theme} />
+                    <MermaidView
+                      code={session.overview.asIsMermaid}
+                      theme={theme}
+                      title={t.asIsBadge}
+                      t={t}
+                    />
                   </div>
                 )}
                 {session.overview.toBeMermaid && diagramMode !== 'asis' && (
@@ -242,7 +389,12 @@ export const OnboardingTab: React.FC<OnboardingTabProps> = ({ session, theme, t,
                     <div className="badge badge-green" style={{ marginBottom: 6 }}>
                       {t.toBeBadge}
                     </div>
-                    <MermaidView code={session.overview.toBeMermaid} theme={theme} />
+                    <MermaidView
+                      code={session.overview.toBeMermaid}
+                      theme={theme}
+                      title={t.toBeBadge}
+                      t={t}
+                    />
                   </div>
                 )}
               </div>
@@ -254,18 +406,23 @@ export const OnboardingTab: React.FC<OnboardingTabProps> = ({ session, theme, t,
       {/* Selected Glossary Popover Banner */}
       {selectedGlossary && (
         <div className="glossary-popover">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <strong style={{ color: 'var(--cyan)', fontSize: 15 }}>
               {t.termLabel}: {selectedGlossary.term}
             </strong>
             <div style={{ display: 'flex', gap: 6 }}>
-              <button
-                className="btn btn-sm"
-                disabled={busy}
-                onClick={() => handleAskGlossary(selectedGlossary)}
+              <Tooltip
+                title={t.tips.glossarySimpler.title}
+                description={t.tips.glossarySimpler.desc}
               >
-                <HelpCircle size={12} /> {t.explainEvenSimpler}
-              </button>
+                <button
+                  className="btn btn-sm"
+                  disabled={busy}
+                  onClick={() => handleAskGlossary(selectedGlossary)}
+                >
+                  <HelpCircle size={12} /> {t.explainEvenSimpler}
+                </button>
+              </Tooltip>
               <button className="btn btn-sm" onClick={() => setSelectedGlossary(null)}>
                 {t.close}
               </button>
@@ -331,35 +488,45 @@ export const OnboardingTab: React.FC<OnboardingTabProps> = ({ session, theme, t,
                       justifyContent: 'space-between',
                       alignItems: 'flex-start',
                       gap: 10,
+                      flexWrap: 'wrap',
                     }}
                   >
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        <span className="badge badge-accent">{t.stepPrefix(step.order)}</span>
-                        {step.service && <span className="badge badge-neutral">{step.service}</span>}
-                        <strong style={{ fontSize: 15 }}>{step.title}</strong>
-                      </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span className="badge badge-accent">{t.stepPrefix(step.order)}</span>
+                      {step.service && <span className="badge badge-neutral">{step.service}</span>}
+                      <strong style={{ fontSize: 15 }}>{step.title}</strong>
                     </div>
 
                     <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                      <button
-                        className={`btn btn-sm ${step.humanUnderstood ? 'btn-success' : ''}`}
-                        disabled={busy}
-                        onClick={() => handleToggleStep(step.id, !step.humanUnderstood)}
+                      <Tooltip
+                        title={t.tips.markUnderstood.title}
+                        description={t.tips.markUnderstood.desc}
                       >
-                        <CheckCircle2 size={13} />
-                        {step.humanUnderstood ? t.understood : t.markUnderstood}
-                      </button>
-                      <button
-                        className="btn btn-sm"
-                        onClick={() => {
-                          setAskStepId(isAsking ? null : step.id);
-                          setAskText('');
-                        }}
+                        <button
+                          className={`btn btn-sm ${step.humanUnderstood ? 'btn-success' : ''}`}
+                          disabled={busy}
+                          onClick={() => handleToggleStep(step.id, !step.humanUnderstood)}
+                        >
+                          <CheckCircle2 size={13} />
+                          {step.humanUnderstood ? t.understood : t.markUnderstood}
+                        </button>
+                      </Tooltip>
+
+                      <Tooltip
+                        title={t.tips.explainSimpler.title}
+                        description={t.tips.explainSimpler.desc}
                       >
-                        <MessageSquarePlus size={13} />
-                        {t.explainSimpler}
-                      </button>
+                        <button
+                          className="btn btn-sm"
+                          onClick={() => {
+                            setAskStepId(isAsking ? null : step.id);
+                            setAskText('');
+                          }}
+                        >
+                          <MessageSquarePlus size={13} />
+                          {t.explainSimpler}
+                        </button>
+                      </Tooltip>
                     </div>
                   </div>
 
@@ -461,7 +628,10 @@ export const OnboardingTab: React.FC<OnboardingTabProps> = ({ session, theme, t,
                           className="btn btn-sm btn-primary"
                           disabled={busy || !askText.trim()}
                           onClick={() =>
-                            handleSubmitStepQuestion(step.id, `${t.stepPrefix(step.order)}: ${step.title}`)
+                            handleSubmitStepQuestion(
+                              step.id,
+                              `${t.stepPrefix(step.order)}: ${step.title}`
+                            )
                           }
                         >
                           <Send size={12} /> {t.sendQuestion}
@@ -470,7 +640,7 @@ export const OnboardingTab: React.FC<OnboardingTabProps> = ({ session, theme, t,
                     </div>
                   )}
 
-                  {/* Inline Q&A history for this step */}
+                  {/* Inline Q&A history with Edit & Cancel! */}
                   {stepFeedback.length > 0 && (
                     <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
                       {stepFeedback.map((fb) => (
@@ -479,9 +649,69 @@ export const OnboardingTab: React.FC<OnboardingTabProps> = ({ session, theme, t,
                           className={`callout ${fb.agentReply ? 'callout-green' : 'callout-amber'}`}
                           style={{ marginTop: 0 }}
                         >
-                          <div style={{ fontSize: 12.5 }}>
-                            <strong>{t.yourQuestion}</strong> {fb.message}
+                          <div
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'flex-start',
+                              gap: 8,
+                            }}
+                          >
+                            <div style={{ fontSize: 12.5, flex: 1 }}>
+                              <strong>{t.yourQuestion}</strong> {fb.message}
+                            </div>
+                            {fb.status === 'pending' && (
+                              <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                                <Tooltip
+                                  title={t.tips.editFeedback.title}
+                                  description={t.tips.editFeedback.desc}
+                                >
+                                  <button
+                                    className="btn btn-sm"
+                                    onClick={() => {
+                                      setEditingFbId(fb.id);
+                                      setEditingFbText(fb.message);
+                                    }}
+                                  >
+                                    <Edit3 size={12} />
+                                  </button>
+                                </Tooltip>
+                                <Tooltip
+                                  title={t.tips.cancelFeedback.title}
+                                  description={t.tips.cancelFeedback.desc}
+                                >
+                                  <button
+                                    className="btn btn-sm btn-danger"
+                                    onClick={() => handleCancelFeedback(fb.id)}
+                                  >
+                                    <Trash2 size={12} /> {t.cancel}
+                                  </button>
+                                </Tooltip>
+                              </div>
+                            )}
                           </div>
+
+                          {editingFbId === fb.id && (
+                            <div style={{ marginTop: 8 }}>
+                              <textarea
+                                className="textarea"
+                                value={editingFbText}
+                                onChange={(e) => setEditingFbText(e.target.value)}
+                              />
+                              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, marginTop: 6 }}>
+                                <button className="btn btn-sm" onClick={() => setEditingFbId(null)}>
+                                  {t.cancel}
+                                </button>
+                                <button
+                                  className="btn btn-sm btn-primary"
+                                  onClick={() => handleSaveFeedbackEdit(fb.id)}
+                                >
+                                  {t.save}
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
                           {fb.agentReply ? (
                             <div style={{ marginTop: 6, fontSize: 13 }}>
                               <strong style={{ color: 'var(--green)' }}>{t.agentReply}</strong>{' '}
@@ -503,105 +733,222 @@ export const OnboardingTab: React.FC<OnboardingTabProps> = ({ session, theme, t,
         </section>
       )}
 
-      {/* 3. Blast Radius & Invariants */}
-      {session.blastRadius.length > 0 && (
-        <section className="card">
-          <div className="card-header">
-            <h2 className="card-title">
-              <AlertTriangle size={17} color="var(--amber)" />
-              {t.blastRadiusTitle}
-            </h2>
-          </div>
+      {/* 3. Blast Radius & Invariants (with Human-added Invariant builder!) */}
+      <section className="card">
+        <div className="card-header">
+          <h2 className="card-title">
+            <AlertTriangle size={17} color="var(--amber)" />
+            {t.blastRadiusTitle}
+          </h2>
+          <Tooltip title={t.tips.addInvariant.title} description={t.tips.addInvariant.desc}>
+            <button
+              className="btn btn-sm"
+              onClick={() => setShowAddInvariant((v) => !v)}
+            >
+              <Plus size={13} /> {t.addInvariantBtn}
+            </button>
+          </Tooltip>
+        </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {session.blastRadius.map((item) => (
-              <div
-                key={item.id}
-                style={{
-                  border: `1px solid ${item.humanApproved ? 'var(--green)' : 'var(--border)'}`,
-                  borderRadius: 'var(--radius-sm)',
-                  padding: '12px 14px',
-                  background: 'var(--bg-elevated)',
-                }}
+        {showAddInvariant && (
+          <div
+            style={{
+              marginBottom: 14,
+              padding: 14,
+              borderRadius: 'var(--radius-sm)',
+              background: 'var(--bg-subtle)',
+              border: '1px solid var(--border-strong)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <div className="grid-2">
+              <input
+                className="input"
+                placeholder={t.addInvariantServicePh}
+                value={invService}
+                onChange={(e) => setInvService(e.target.value)}
+              />
+              <input
+                className="input"
+                placeholder={t.addInvariantAreaPh}
+                value={invArea}
+                onChange={(e) => setInvArea(e.target.value)}
+              />
+            </div>
+            <textarea
+              className="textarea"
+              placeholder={t.addInvariantRulePh}
+              value={invRule}
+              onChange={(e) => setInvRule(e.target.value)}
+            />
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <input
+                className="input"
+                style={{ flex: 1, minWidth: 200 }}
+                placeholder={t.addInvariantRiskPh}
+                value={invBreak}
+                onChange={(e) => setInvBreak(e.target.value)}
+              />
+              <select
+                className="input"
+                style={{ width: 130 }}
+                value={invRisk}
+                onChange={(e) => setInvRisk(e.target.value as RiskLevel)}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <span className={`badge ${RISK_BADGE[item.riskLevel] || 'badge-neutral'}`}>
-                      {item.riskLevel.toUpperCase()}
-                    </span>
-                    <span className="badge badge-neutral">{item.service}</span>
-                    <strong>{item.area}</strong>
-                  </div>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, cursor: 'pointer' }}>
-                    <input
-                      type="checkbox"
-                      checked={item.humanApproved}
-                      onChange={(e) => handleToggleInvariant(item.id, e.target.checked)}
-                    />
-                    {t.approveInvariant}
-                  </label>
-                </div>
-
-                <div className="grid-2" style={{ marginTop: 10 }}>
-                  <div style={{ fontSize: 13 }}>
-                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>
-                      {t.howItWorksNow}
-                    </div>
-                    {item.howItCurrentlyWorks}
-                  </div>
-                  <div style={{ fontSize: 13 }}>
-                    <div style={{ fontSize: 11.5, color: 'var(--red)', fontWeight: 600 }}>
-                      {t.whatCouldBreak}
-                    </div>
-                    {item.whatCouldBreak}
-                  </div>
-                </div>
-
-                <div className="callout callout-green" style={{ marginTop: 10 }}>
-                  <strong style={{ fontSize: 12 }}>{t.invariantRule}</strong>
-                  {item.invariant}
-                </div>
-
-                {item.dbOrApiEvidence && (
-                  <div style={{ marginTop: 8, fontSize: 12.5, color: 'var(--cyan)' }}>
-                    <strong>{t.dbOrApiFact}</strong> {item.dbOrApiEvidence}
-                  </div>
-                )}
-
-                {item.codeRefs.length > 0 && (
-                  <div className="code-refs">
-                    {item.codeRefs.map((ref, idx) => (
-                      <a
-                        key={idx}
-                        className="code-ref-link"
-                        href={buildCursorUri(ref, session.workspacePath)}
-                      >
-                        <Code2 size={12} /> {ref.path}
-                        {ref.startLine ? `:${ref.startLine}` : ''}
-                      </a>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
+                <option value="critical">CRITICAL</option>
+                <option value="high">HIGH</option>
+                <option value="medium">MEDIUM</option>
+                <option value="low">LOW</option>
+              </select>
+              <button className="btn btn-sm" onClick={() => setShowAddInvariant(false)}>
+                {t.cancel}
+              </button>
+              <button
+                className="btn btn-sm btn-primary"
+                disabled={busy || !invRule.trim()}
+                onClick={handleAddInvariant}
+              >
+                <Plus size={12} /> {t.save}
+              </button>
+            </div>
           </div>
-        </section>
-      )}
+        )}
 
-      {/* 4. Open Questions & Spec Handoff */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {session.blastRadius.map((item) => (
+            <div
+              key={item.id}
+              style={{
+                border: `1px solid ${item.humanApproved ? 'var(--green)' : 'var(--border)'}`,
+                borderRadius: 'var(--radius-sm)',
+                padding: '12px 14px',
+                background: 'var(--bg-elevated)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span className={`badge ${RISK_BADGE[item.riskLevel] || 'badge-neutral'}`}>
+                    {item.riskLevel.toUpperCase()}
+                  </span>
+                  <span className="badge badge-neutral">{item.service}</span>
+                  {item.addedByHuman && (
+                    <span className="badge badge-cyan">{t.addedByYouBadge}</span>
+                  )}
+                  <strong>{item.area}</strong>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Tooltip
+                    title={t.tips.approveInvariant.title}
+                    description={t.tips.approveInvariant.desc}
+                  >
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        fontSize: 12.5,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={item.humanApproved}
+                        onChange={(e) => handleToggleInvariant(item.id, e.target.checked)}
+                      />
+                      {t.approveInvariant}
+                    </label>
+                  </Tooltip>
+                  {item.addedByHuman && (
+                    <button
+                      className="btn btn-sm btn-danger"
+                      onClick={async () =>
+                        onUpdate(await api.deleteBlastRadius(session.id, item.id))
+                      }
+                      aria-label={t.delete}
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid-2" style={{ marginTop: 10 }}>
+                <div style={{ fontSize: 13 }}>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>
+                    {t.howItWorksNow}
+                  </div>
+                  {item.howItCurrentlyWorks}
+                </div>
+                <div style={{ fontSize: 13 }}>
+                  <div style={{ fontSize: 11.5, color: 'var(--red)', fontWeight: 600 }}>
+                    {t.whatCouldBreak}
+                  </div>
+                  {item.whatCouldBreak}
+                </div>
+              </div>
+
+              <div className="callout callout-green" style={{ marginTop: 10 }}>
+                <strong style={{ fontSize: 12 }}>{t.invariantRule}</strong>
+                {item.invariant}
+              </div>
+
+              {item.dbOrApiEvidence && (
+                <div style={{ marginTop: 8, fontSize: 12.5, color: 'var(--cyan)' }}>
+                  <strong>{t.dbOrApiFact}</strong> {item.dbOrApiEvidence}
+                </div>
+              )}
+
+              {item.codeRefs.length > 0 && (
+                <div className="code-refs">
+                  {item.codeRefs.map((ref, idx) => (
+                    <a
+                      key={idx}
+                      className="code-ref-link"
+                      href={buildCursorUri(ref, session.workspacePath)}
+                    >
+                      <Code2 size={12} /> {ref.path}
+                      {ref.startLine ? `:${ref.startLine}` : ''}
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 4. Open Questions & Reversible Spec Approval */}
       <section className="card">
         <div className="card-header">
           <h2 className="card-title">
             <HelpCircle size={17} color="var(--purple)" />
             {t.openQuestionsTitle}
           </h2>
-          <button
-            className={`btn ${session.specApprovedAt ? 'btn-success' : 'btn-primary'}`}
-            onClick={handleApproveSpec}
-          >
-            <CheckCircle2 size={14} />
-            {session.specApprovedAt ? t.specApprovedBtn : t.approveSpecBtn}
-          </button>
+          <div style={{ display: 'flex', gap: 6 }}>
+            {session.specApprovedAt ? (
+              <>
+                <span className="badge badge-green" style={{ padding: '5px 12px', fontSize: 12.5 }}>
+                  <CheckCircle2 size={14} /> {t.specApprovedBtn}
+                </span>
+                <Tooltip
+                  title={t.tips.unapproveSpec.title}
+                  description={t.tips.unapproveSpec.desc}
+                >
+                  <button className="btn btn-sm" onClick={handleUnapproveSpec}>
+                    <RotateCcw size={12} /> {t.unapproveSpecBtn}
+                  </button>
+                </Tooltip>
+              </>
+            ) : (
+              <Tooltip title={t.tips.approveSpec.title} description={t.tips.approveSpec.desc}>
+                <button className="btn btn-primary" onClick={handleApproveSpec}>
+                  <CheckCircle2 size={14} /> {t.approveSpecBtn}
+                </button>
+              </Tooltip>
+            )}
+          </div>
         </div>
 
         {session.openQuestions.length === 0 ? (
@@ -634,7 +981,11 @@ export const OnboardingTab: React.FC<OnboardingTabProps> = ({ session, theme, t,
                       <button
                         key={opt}
                         className={`btn btn-sm ${q.humanAnswer === opt ? 'btn-success' : ''}`}
-                        onClick={() => handleAnswerQuestion(q.id, opt)}
+                        onClick={() =>
+                          q.humanAnswer === opt
+                            ? handleClearAnswer(q.id)
+                            : handleAnswerQuestion(q.id, opt)
+                        }
                       >
                         {q.humanAnswer === opt ? '✓ ' : ''}
                         {opt}
@@ -660,6 +1011,14 @@ export const OnboardingTab: React.FC<OnboardingTabProps> = ({ session, theme, t,
                   >
                     {t.save}
                   </button>
+                  {q.humanAnswer && (
+                    <button
+                      className="btn btn-sm"
+                      onClick={() => handleClearAnswer(q.id)}
+                    >
+                      <RotateCcw size={12} /> {t.clearAnswer}
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -667,7 +1026,7 @@ export const OnboardingTab: React.FC<OnboardingTabProps> = ({ session, theme, t,
         )}
       </section>
 
-      {/* 5. Full Glossary Reference */}
+      {/* 5. Full Glossary Reference (with inline queued requests & Cancel!) */}
       {session.glossary.length > 0 && (
         <section className="card">
           <div className="card-header">
@@ -684,30 +1043,78 @@ export const OnboardingTab: React.FC<OnboardingTabProps> = ({ session, theme, t,
             />
           </div>
           <div className="grid-2">
-            {filteredGlossary.map((g) => (
-              <div
-                key={g.term}
-                style={{
-                  padding: 12,
-                  borderRadius: 'var(--radius-sm)',
-                  border: '1px solid var(--border)',
-                  background: 'var(--bg-elevated)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong style={{ color: 'var(--cyan)' }}>{g.term}</strong>
-                  <button className="btn btn-sm" onClick={() => handleAskGlossary(g)}>
-                    {t.simplerBtn}
-                  </button>
-                </div>
-                <div style={{ fontSize: 13, marginTop: 4 }}>{g.beginnerExplanation}</div>
-                {g.analogy && (
-                  <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
-                    <strong>{t.analogyLabel}</strong> {g.analogy}
+            {filteredGlossary.map((g) => {
+              const termFeedback = session.feedback.filter(
+                (f) => f.targetType === 'glossary' && f.targetId === g.term
+              );
+              return (
+                <div
+                  key={g.term}
+                  style={{
+                    padding: 12,
+                    borderRadius: 'var(--radius-sm)',
+                    border: '1px solid var(--border)',
+                    background: 'var(--bg-elevated)',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                    <strong style={{ color: 'var(--cyan)' }}>{g.term}</strong>
+                    <Tooltip
+                      title={t.tips.glossarySimpler.title}
+                      description={t.tips.glossarySimpler.desc}
+                    >
+                      <button
+                        className="btn btn-sm"
+                        disabled={busy}
+                        onClick={() => handleAskGlossary(g)}
+                      >
+                        {t.simplerBtn}
+                      </button>
+                    </Tooltip>
                   </div>
-                )}
-              </div>
-            ))}
+                  <div style={{ fontSize: 13, marginTop: 4 }}>{g.beginnerExplanation}</div>
+                  {g.analogy && (
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
+                      <strong>{t.analogyLabel}</strong> {g.analogy}
+                    </div>
+                  )}
+
+                  {termFeedback.map((fb) => (
+                    <div
+                      key={fb.id}
+                      className={`callout ${fb.agentReply ? 'callout-green' : 'callout-amber'}`}
+                      style={{ marginTop: 8, padding: '8px 10px' }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: 6,
+                        }}
+                      >
+                        <span style={{ fontSize: 12 }}>
+                          {fb.agentReply ? fb.agentReply : t.awaitingCursorReply}
+                        </span>
+                        {fb.status === 'pending' && (
+                          <Tooltip
+                            title={t.tips.cancelFeedback.title}
+                            description={t.tips.cancelFeedback.desc}
+                          >
+                            <button
+                              className="btn btn-sm btn-danger"
+                              onClick={() => handleCancelFeedback(fb.id)}
+                            >
+                              <Trash2 size={11} /> {t.cancel}
+                            </button>
+                          </Tooltip>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })}
           </div>
         </section>
       )}

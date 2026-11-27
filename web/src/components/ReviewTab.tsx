@@ -1,22 +1,30 @@
 import React, { useState } from 'react';
 import {
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   Code2,
+  Copy,
   Cpu,
   GitPullRequest,
   HelpCircle,
+  Info,
+  RotateCcw,
   Wrench,
 } from 'lucide-react';
 import type { DevBriefSession, ReviewCard } from '../types';
 import type { Translations } from '../i18n';
 import { api, buildCursorUri } from '../api';
+import { Tooltip } from './Tooltip';
 
 interface ReviewTabProps {
   session: DevBriefSession;
   t: Translations;
+  showTips: boolean;
+  onToggleTips: () => void;
   onUpdate: (session: DevBriefSession) => void;
+  onNotify: (msg: string, tone?: 'info' | 'success' | 'warning') => void;
 }
 
 const RISK_ORDER: Record<string, number> = {
@@ -47,10 +55,18 @@ function renderDiffLines(snippet: string) {
   });
 }
 
-export const ReviewTab: React.FC<ReviewTabProps> = ({ session, t, onUpdate }) => {
+export const ReviewTab: React.FC<ReviewTabProps> = ({
+  session,
+  t,
+  showTips,
+  onToggleTips,
+  onUpdate,
+  onNotify,
+}) => {
   const [filter, setFilter] = useState<'focus' | 'all' | 'stack' | 'boilerplate'>('focus');
   const [expandedDiffs, setExpandedDiffs] = useState<Record<string, boolean>>({});
   const [comments, setComments] = useState<Record<string, string>>({});
+  const [copiedDiffKey, setCopiedDiffKey] = useState<string | null>(null);
 
   const sortedCards = [...session.reviewCards].sort(
     (a, b) => (RISK_ORDER[a.risk] ?? 9) - (RISK_ORDER[b.risk] ?? 9)
@@ -63,16 +79,46 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({ session, t, onUpdate }) =>
     return true;
   });
 
-  const handleVerdict = async (
+  // Clicking an already-active verdict toggles it back to pending (reversible!)
+  const handleToggleVerdict = async (
     card: ReviewCard,
     verdict: 'approved' | 'ask_why' | 'request_change'
   ) => {
-    const comment = comments[card.id] ?? card.humanComment ?? '';
-    onUpdate(await api.setReviewVerdict(session.id, card.id, verdict, comment));
+    const nextVerdict = card.humanVerdict === verdict ? 'pending' : verdict;
+    const comment = nextVerdict === 'pending' ? '' : (comments[card.id] ?? card.humanComment ?? '');
+    onUpdate(await api.setReviewVerdict(session.id, card.id, nextVerdict, comment));
+    onNotify(nextVerdict === 'pending' ? t.toastVerdictReset : t.toastVerdictSaved, 'info');
+  };
+
+  const handleResetVerdict = async (card: ReviewCard) => {
+    onUpdate(await api.setReviewVerdict(session.id, card.id, 'pending', ''));
+    setComments((prev) => ({ ...prev, [card.id]: '' }));
+    onNotify(t.toastVerdictReset, 'info');
+  };
+
+  const handleApproveBoilerplate = async () => {
+    onUpdate(await api.approveBoilerplate(session.id));
+    onNotify(t.toastBoilerplateApproved, 'success');
+  };
+
+  const handleExpandAll = (open: boolean) => {
+    const next: Record<string, boolean> = {};
+    for (const c of session.reviewCards) next[c.id] = open;
+    setExpandedDiffs(next);
   };
 
   const handleApproveAll = async () => {
     onUpdate(await api.approveReview(session.id));
+  };
+
+  const handleCopyDiff = async (key: string, snippet: string) => {
+    try {
+      await navigator.clipboard.writeText(snippet);
+      setCopiedDiffKey(key);
+      setTimeout(() => setCopiedDiffKey(null), 1600);
+    } catch {
+      // ignore
+    }
   };
 
   if (session.reviewCards.length === 0) {
@@ -86,10 +132,25 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({ session, t, onUpdate }) =>
   }
 
   const boilerplateCount = session.reviewCards.filter((c) => c.category === 'boilerplate').length;
+  const pendingBoilerplateCount = session.reviewCards.filter(
+    (c) => c.category === 'boilerplate' && c.humanVerdict === 'pending'
+  ).length;
   const approvedCount = session.reviewCards.filter((c) => c.humanVerdict === 'approved').length;
 
   return (
     <div className="content-container">
+      {showTips && (
+        <div className="tip-banner">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Info size={16} color="var(--accent)" style={{ flexShrink: 0 }} />
+            <span>{t.reviewTipBanner}</span>
+          </div>
+          <button className="btn btn-sm" onClick={onToggleTips}>
+            {t.hideTips}
+          </button>
+        </div>
+      )}
+
       {/* Filter & Summary Bar */}
       <div className="card" style={{ padding: '14px 18px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
@@ -122,13 +183,34 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({ session, t, onUpdate }) =>
             )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <button className="btn btn-sm" onClick={() => handleExpandAll(true)}>
+              {t.expandAllDiffs}
+            </button>
+            <button className="btn btn-sm" onClick={() => handleExpandAll(false)}>
+              {t.collapseAllDiffs}
+            </button>
+            {pendingBoilerplateCount > 0 && (
+              <Tooltip
+                title={t.tips.approveBoilerplate.title}
+                description={t.tips.approveBoilerplate.desc}
+              >
+                <button className="btn btn-sm" onClick={handleApproveBoilerplate}>
+                  <CheckCircle2 size={12} /> {t.approveBoilerplateBtn(pendingBoilerplateCount)}
+                </button>
+              </Tooltip>
+            )}
             <span className="badge badge-green">
               {t.approvedProgress(approvedCount, session.reviewCards.length)}
             </span>
-            <button className="btn btn-sm btn-primary" onClick={handleApproveAll}>
-              <CheckCircle2 size={13} /> {t.goToVerification}
-            </button>
+            <Tooltip
+              title={t.tips.goToVerification.title}
+              description={t.tips.goToVerification.desc}
+            >
+              <button className="btn btn-sm btn-primary" onClick={handleApproveAll}>
+                <CheckCircle2 size={13} /> {t.goToVerification}
+              </button>
+            </Tooltip>
           </div>
         </div>
       </div>
@@ -161,25 +243,48 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({ session, t, onUpdate }) =>
                 <h3 style={{ margin: 0, fontSize: 16 }}>{card.title}</h3>
               </div>
 
-              <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                <button
-                  className={`btn btn-sm ${card.humanVerdict === 'approved' ? 'btn-success' : ''}`}
-                  onClick={() => handleVerdict(card, 'approved')}
-                >
-                  <CheckCircle2 size={13} /> {t.verdictOk}
-                </button>
-                <button
-                  className={`btn btn-sm ${card.humanVerdict === 'ask_why' ? 'btn-warning' : ''}`}
-                  onClick={() => handleVerdict(card, 'ask_why')}
-                >
-                  <HelpCircle size={13} /> {t.verdictAskWhy}
-                </button>
-                <button
-                  className={`btn btn-sm ${card.humanVerdict === 'request_change' ? 'btn-danger' : ''}`}
-                  onClick={() => handleVerdict(card, 'request_change')}
-                >
-                  <Wrench size={13} /> {t.verdictFix}
-                </button>
+              <div style={{ display: 'flex', gap: 6, flexShrink: 0, flexWrap: 'wrap' }}>
+                <Tooltip title={t.tips.verdictOk.title} description={t.tips.verdictOk.desc}>
+                  <button
+                    className={`btn btn-sm ${card.humanVerdict === 'approved' ? 'btn-success' : ''}`}
+                    onClick={() => handleToggleVerdict(card, 'approved')}
+                  >
+                    <CheckCircle2 size={13} /> {t.verdictOk}
+                  </button>
+                </Tooltip>
+
+                <Tooltip title={t.tips.verdictAskWhy.title} description={t.tips.verdictAskWhy.desc}>
+                  <button
+                    className={`btn btn-sm ${card.humanVerdict === 'ask_why' ? 'btn-warning' : ''}`}
+                    onClick={() => handleToggleVerdict(card, 'ask_why')}
+                  >
+                    <HelpCircle size={13} /> {t.verdictAskWhy}
+                  </button>
+                </Tooltip>
+
+                <Tooltip title={t.tips.verdictFix.title} description={t.tips.verdictFix.desc}>
+                  <button
+                    className={`btn btn-sm ${card.humanVerdict === 'request_change' ? 'btn-danger' : ''}`}
+                    onClick={() => handleToggleVerdict(card, 'request_change')}
+                  >
+                    <Wrench size={13} /> {t.verdictFix}
+                  </button>
+                </Tooltip>
+
+                {card.humanVerdict !== 'pending' && (
+                  <Tooltip
+                    title={t.tips.resetVerdict.title}
+                    description={t.tips.resetVerdict.desc}
+                  >
+                    <button
+                      className="btn btn-sm"
+                      onClick={() => handleResetVerdict(card)}
+                      aria-label={t.reset}
+                    >
+                      <RotateCcw size={12} />
+                    </button>
+                  </Tooltip>
+                )}
               </div>
             </div>
 
@@ -249,26 +354,39 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({ session, t, onUpdate }) =>
                 </button>
 
                 {isDiffOpen &&
-                  card.diffs.map((d, idx) => (
-                    <div key={idx} className="diff-block">
-                      <div className="diff-header">
-                        <span>
-                          {d.filePath}
-                          {d.startLine ? `:${d.startLine}` : ''}
-                        </span>
-                        <a
-                          href={buildCursorUri(
-                            { path: d.filePath, startLine: d.startLine },
-                            session.workspacePath
-                          )}
-                          style={{ color: '#79c0ff', fontSize: 11.5 }}
-                        >
-                          {t.openInCursorArrow}
-                        </a>
+                  card.diffs.map((d, idx) => {
+                    const diffKey = `${card.id}-${idx}`;
+                    return (
+                      <div key={idx} className="diff-block">
+                        <div className="diff-header">
+                          <span>
+                            {d.filePath}
+                            {d.startLine ? `:${d.startLine}` : ''}
+                          </span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <button
+                              className="btn btn-sm"
+                              style={{ padding: '2px 7px', fontSize: 11 }}
+                              onClick={() => handleCopyDiff(diffKey, d.snippet)}
+                            >
+                              {copiedDiffKey === diffKey ? <Check size={11} /> : <Copy size={11} />}
+                              {copiedDiffKey === diffKey ? t.copied : t.copy}
+                            </button>
+                            <a
+                              href={buildCursorUri(
+                                { path: d.filePath, startLine: d.startLine },
+                                session.workspacePath
+                              )}
+                              style={{ color: '#79c0ff', fontSize: 11.5 }}
+                            >
+                              {t.openInCursorArrow}
+                            </a>
+                          </div>
+                        </div>
+                        <pre className="diff-pre">{renderDiffLines(d.snippet)}</pre>
                       </div>
-                      <pre className="diff-pre">{renderDiffLines(d.snippet)}</pre>
-                    </div>
-                  ))}
+                    );
+                  })}
               </div>
             )}
 
@@ -282,12 +400,15 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({ session, t, onUpdate }) =>
               />
               <button
                 className="btn btn-sm"
-                onClick={() =>
-                  handleVerdict(
-                    card,
-                    card.humanVerdict === 'pending' ? 'ask_why' : card.humanVerdict
-                  )
-                }
+                onClick={async () => {
+                  const comment = comments[card.id] ?? card.humanComment ?? '';
+                  const targetVerdict =
+                    card.humanVerdict === 'pending' ? 'ask_why' : card.humanVerdict;
+                  onUpdate(
+                    await api.setReviewVerdict(session.id, card.id, targetVerdict, comment)
+                  );
+                  onNotify(t.toastVerdictSaved, 'info');
+                }}
               >
                 {t.saveComment}
               </button>

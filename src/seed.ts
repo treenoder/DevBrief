@@ -51,7 +51,14 @@ export function seedDemoSession(store: SessionStore, workspacePath?: string): De
       tldr: 'Adds support for crediting part of an invoice via a Partial Credit Memo. Requests enter the new C# Settlement API, persist atomically using the Outbox pattern, and asynchronously recalculate the balance in the existing Python Billing Worker.',
       businessGoal: 'Customer support needs to issue partial fee adjustments without voiding and re-issuing entire invoices, which currently breaks accounting reconciliation.',
       whyNow: 'A major B2B customer migrates to the new billing platform next sprint and is blocked without partial credit support.',
-      affectedServices: ['repos/settlement-api (C#)', 'repos/billing-worker (Python)', 'repos/portal-web (React)'],
+      affectedServices: [
+        'repos/settlement-api (C#)',
+        'repos/billing-worker (Python)',
+        'repos/portal-web (React)',
+        'repos/erp-sync-job (Python)',
+        'repos/notification-service (Python)',
+        'repos/shared-event-contracts (JSON Schema)',
+      ],
       relevantDocs: [
         { path: 'docs/specs/invoicing-lifecycle.md', startLine: 1, endLine: 95, note: 'Invoice statuses and valid state transitions' },
         { path: 'docs/architecture/event-contracts.md', startLine: 40, endLine: 112, note: 'RabbitMQ event payload contracts' },

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Globe, Moon, Sun } from 'lucide-react';
+import { Globe, HelpCircle, Moon, Sun } from 'lucide-react';
 import { api } from './api';
 import { getTranslations, type Lang } from './i18n';
 import type { DevBriefSession, SessionSummary } from './types';
@@ -8,6 +8,9 @@ import { Header, type ActiveTab } from './components/Header';
 import { OnboardingTab } from './components/OnboardingTab';
 import { ReviewTab } from './components/ReviewTab';
 import { VerificationTab } from './components/VerificationTab';
+import { AgentQueueDrawer } from './components/AgentQueueDrawer';
+import { GuideModal } from './components/GuideModal';
+import { ToastBar, type ToastItem } from './components/ToastBar';
 
 function readUrlParams(): { session?: string; tab?: ActiveTab } {
   const params = new URLSearchParams(window.location.search);
@@ -27,12 +30,21 @@ export const App: React.FC = () => {
     const saved = localStorage.getItem('devbrief-lang');
     return saved === 'ru' ? 'ru' : 'en';
   });
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    return localStorage.getItem('devbrief-sidebar-collapsed') === '1';
+  });
+  const [showTips, setShowTips] = useState<boolean>(() => {
+    return localStorage.getItem('devbrief-hide-tips') !== '1';
+  });
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [dataDir, setDataDir] = useState<string>('');
   const [activeId, setActiveId] = useState<string | null>(() => readUrlParams().session || null);
   const [activeTab, setActiveTab] = useState<ActiveTab>(() => readUrlParams().tab || 'onboarding');
   const [session, setSession] = useState<DevBriefSession | null>(null);
   const [connected, setConnected] = useState(false);
+  const [queueOpen, setQueueOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const t = getTranslations(lang);
 
@@ -45,6 +57,36 @@ export const App: React.FC = () => {
     document.documentElement.setAttribute('lang', lang);
     localStorage.setItem('devbrief-lang', lang);
   }, [lang]);
+
+  useEffect(() => {
+    localStorage.setItem('devbrief-sidebar-collapsed', sidebarCollapsed ? '1' : '0');
+  }, [sidebarCollapsed]);
+
+  useEffect(() => {
+    localStorage.setItem('devbrief-hide-tips', showTips ? '0' : '1');
+  }, [showTips]);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const notify = useCallback(
+    (
+      message: string,
+      tone: 'info' | 'success' | 'warning' = 'info',
+      undo?: { label?: string; action: () => Promise<void> | void }
+    ) => {
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setToasts((prev) => [
+        ...prev.slice(-3),
+        { id, message, tone, undoLabel: undo?.label, onUndo: undo?.action },
+      ]);
+      window.setTimeout(() => {
+        setToasts((prev) => prev.filter((item) => item.id !== id));
+      }, undo ? 7000 : 3800);
+    },
+    []
+  );
 
   const loadList = useCallback(async () => {
     try {
@@ -98,6 +140,35 @@ export const App: React.FC = () => {
     return () => es.close();
   }, [activeId, loadList, loadActiveSession]);
 
+  // Global keyboard shortcuts (1/2/3 tabs, Q queue, [ sidebar, ? guide, Esc close)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+
+      if (e.key === 'Escape') {
+        setQueueOpen(false);
+        setGuideOpen(false);
+        return;
+      }
+      if (isTyping || e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (e.key === '1') setActiveTab('onboarding');
+      else if (e.key === '2') setActiveTab('review');
+      else if (e.key === '3') setActiveTab('verification');
+      else if (e.key === 'q' || e.key === 'Q') setQueueOpen((v) => !v);
+      else if (e.key === '[') setSidebarCollapsed((v) => !v);
+      else if (e.key === '?') setGuideOpen((v) => !v);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   const handleDelete = async (id: string) => {
     await api.deleteSession(id);
     if (activeId === id) {
@@ -116,12 +187,13 @@ export const App: React.FC = () => {
   const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       <Sidebar
         sessions={sessions}
         activeId={activeId}
         connected={connected}
         dataDir={dataDir}
+        collapsed={sidebarCollapsed}
         t={t}
         onSelect={(id) => setActiveId(id)}
         onRefresh={() => {
@@ -140,9 +212,14 @@ export const App: React.FC = () => {
               theme={theme}
               lang={lang}
               t={t}
+              sidebarCollapsed={sidebarCollapsed}
               onTabChange={setActiveTab}
               onToggleTheme={toggleTheme}
               onToggleLang={toggleLang}
+              onToggleSidebar={() => setSidebarCollapsed((v) => !v)}
+              onOpenQueue={() => setQueueOpen(true)}
+              onOpenGuide={() => setGuideOpen(true)}
+              onNotify={(msg, tone) => notify(msg, tone)}
             />
             <div className="content-scroll">
               {activeTab === 'onboarding' && (
@@ -150,21 +227,52 @@ export const App: React.FC = () => {
                   session={session}
                   theme={theme}
                   t={t}
+                  showTips={showTips}
+                  onToggleTips={() => setShowTips((v) => !v)}
                   onUpdate={handleSessionUpdate}
+                  onNotify={notify}
                 />
               )}
               {activeTab === 'review' && (
-                <ReviewTab session={session} t={t} onUpdate={handleSessionUpdate} />
+                <ReviewTab
+                  session={session}
+                  t={t}
+                  showTips={showTips}
+                  onToggleTips={() => setShowTips((v) => !v)}
+                  onUpdate={handleSessionUpdate}
+                  onNotify={(msg, tone) => notify(msg, tone)}
+                />
               )}
               {activeTab === 'verification' && (
-                <VerificationTab session={session} t={t} onUpdate={handleSessionUpdate} />
+                <VerificationTab
+                  session={session}
+                  t={t}
+                  showTips={showTips}
+                  onToggleTips={() => setShowTips((v) => !v)}
+                  onUpdate={handleSessionUpdate}
+                  onNotify={(msg, tone) => notify(msg, tone)}
+                />
               )}
             </div>
+
+            <AgentQueueDrawer
+              open={queueOpen}
+              session={session}
+              lang={lang}
+              t={t}
+              onClose={() => setQueueOpen(false)}
+              onUpdate={handleSessionUpdate}
+              onJumpTab={setActiveTab}
+              onNotify={(msg, tone) => notify(msg, tone)}
+            />
           </>
         ) : (
           <div className="content-scroll">
             <div className="content-container">
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                <button className="btn btn-sm" onClick={() => setGuideOpen(true)}>
+                  <HelpCircle size={13} /> {t.guideBtn}
+                </button>
                 <button className="btn btn-sm" onClick={toggleLang}>
                   <Globe size={13} /> {lang.toUpperCase()}
                 </button>
@@ -183,6 +291,9 @@ export const App: React.FC = () => {
           </div>
         )}
       </main>
+
+      <GuideModal open={guideOpen} t={t} onClose={() => setGuideOpen(false)} />
+      <ToastBar toasts={toasts} onDismiss={dismissToast} />
     </div>
   );
 };

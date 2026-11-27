@@ -7,7 +7,37 @@ import type {
 
 export type Lang = 'en' | 'ru';
 
+export interface GuideStep {
+  title: string;
+  subtitle: string;
+  bullets: string[];
+  callout: string;
+}
+
+export interface PromptTemplate {
+  label: string;
+  when: string;
+  text: string;
+}
+
 export interface Translations {
+  // Common
+  undo: string;
+  cancel: string;
+  reset: string;
+  edit: string;
+  save: string;
+  delete: string;
+  close: string;
+  copied: string;
+  copy: string;
+  expand: string;
+  collapse: string;
+  showMore: (n: number) => string;
+  showLess: string;
+  hideTips: string;
+  showTips: string;
+
   // Sidebar
   liveConnected: string;
   reconnecting: string;
@@ -20,21 +50,107 @@ export interface Translations {
   questionsShort: string;
   reviewShort: string;
   testsShort: string;
+  toggleSidebarTip: string;
   phases: Record<SessionPhase, string>;
+  phaseDescriptions: Record<SessionPhase, string>;
 
-  // Header
+  // Header & Actions
   phaseLabel: string;
   waitingAgent: string;
   reviewComments: string;
+  agentQueueBtn: string;
   copyPromptTitle: string;
   promptCopied: string;
   promptForCursor: string;
+  exportReportBtn: string;
+  exportReportCopied: string;
+  guideBtn: string;
   toggleTheme: string;
   agentWorking: string;
   tabOnboarding: string;
   tabReview: string;
   tabVerification: string;
   newCount: (n: number) => string;
+
+  // Tooltips (Short floating docs on hover)
+  tips: {
+    promptForCursor: { title: string; desc: string };
+    agentQueue: { title: string; desc: string };
+    exportReport: { title: string; desc: string };
+    guide: { title: string; desc: string };
+    langSwitch: { title: string; desc: string };
+    themeSwitch: { title: string; desc: string };
+    tabOnboarding: { title: string; desc: string };
+    tabReview: { title: string; desc: string };
+    tabVerification: { title: string; desc: string };
+    markUnderstood: { title: string; desc: string };
+    explainSimpler: { title: string; desc: string };
+    approveInvariant: { title: string; desc: string };
+    addInvariant: { title: string; desc: string };
+    approveSpec: { title: string; desc: string };
+    unapproveSpec: { title: string; desc: string };
+    glossarySimpler: { title: string; desc: string };
+    verdictOk: { title: string; desc: string };
+    verdictAskWhy: { title: string; desc: string };
+    verdictFix: { title: string; desc: string };
+    resetVerdict: { title: string; desc: string };
+    approveBoilerplate: { title: string; desc: string };
+    goToVerification: { title: string; desc: string };
+    verdictVerified: { title: string; desc: string };
+    verdictRecheck: { title: string; desc: string };
+    closePbi: { title: string; desc: string };
+    reopenPbi: { title: string; desc: string };
+    approveDoc: { title: string; desc: string };
+    skipDoc: { title: string; desc: string };
+    expandDiagram: { title: string; desc: string };
+    copyMermaid: { title: string; desc: string };
+    cancelFeedback: { title: string; desc: string };
+    editFeedback: { title: string; desc: string };
+  };
+
+  // Tab Intro Tips
+  onboardingTipBanner: string;
+  reviewTipBanner: string;
+  verificationTipBanner: string;
+
+  // Toast notifications
+  toastQuestionQueued: string;
+  toastQuestionCancelled: string;
+  toastQuestionUpdated: string;
+  toastSpecApproved: string;
+  toastSpecReverted: string;
+  toastVerdictSaved: string;
+  toastVerdictReset: string;
+  toastInvariantAdded: string;
+  toastBoilerplateApproved: string;
+  toastCopiedReport: string;
+  toastCopiedPrompt: string;
+
+  // Queue Drawer
+  queueTitle: string;
+  queueSubtitle: string;
+  queueEmpty: string;
+  queueSectionQuestions: string;
+  queueSectionReview: string;
+  queueSectionRecheck: string;
+  queueSectionDocs: string;
+  queueAddGeneralTitle: string;
+  queueAddGeneralPlaceholder: string;
+  queueAddGeneralBtn: string;
+  queuePromptPreview: string;
+  queueJumpToTab: string;
+
+  // Guide Modal
+  guideModalTitle: string;
+  guideModalSubtitle: string;
+  guideSteps: GuideStep[];
+  guidePromptsTitle: string;
+  guidePrompts: PromptTemplate[];
+  guideShortcutsTitle: string;
+  guideShortcuts: { keys: string; desc: string }[];
+  guidePrev: string;
+  guideNext: string;
+  guideDone: string;
 
   // Empty welcome
   welcomeTitle: string;
@@ -45,6 +161,7 @@ export interface Translations {
   onboardingEmptyTitle: string;
   onboardingEmptyDesc: string;
   oneScreenMap: string;
+  affectedServicesLabel: (n: number) => string;
   businessGoal: string;
   whyNow: string;
   relevantDocs: string;
@@ -55,9 +172,9 @@ export interface Translations {
   toBeBtn: string;
   asIsBadge: string;
   toBeBadge: string;
+  diagramModalTitle: string;
   termLabel: string;
   explainEvenSimpler: string;
-  close: string;
   analogyLabel: string;
   whereUsedLabel: string;
   walkthroughTitle: string;
@@ -71,12 +188,17 @@ export interface Translations {
   techDetailsAndCode: (n: number) => string;
   askPresets: string[];
   askPlaceholder: string;
-  cancel: string;
   sendQuestion: string;
   yourQuestion: string;
   agentReply: string;
   awaitingCursorReply: string;
   blastRadiusTitle: string;
+  addInvariantBtn: string;
+  addInvariantServicePh: string;
+  addInvariantAreaPh: string;
+  addInvariantRulePh: string;
+  addInvariantRiskPh: string;
+  addedByYouBadge: string;
   approveInvariant: string;
   howItWorksNow: string;
   whatCouldBreak: string;
@@ -84,11 +206,12 @@ export interface Translations {
   dbOrApiFact: string;
   openQuestionsTitle: string;
   specApprovedBtn: string;
+  unapproveSpecBtn: string;
   approveSpecBtn: string;
   noOpenQuestions: string;
   agentDefaultAssumption: string;
   customAnswerPlaceholder: string;
-  save: string;
+  clearAnswer: string;
   glossaryTitle: (n: number) => string;
   glossaryFilterPlaceholder: string;
   simplerBtn: string;
@@ -101,6 +224,9 @@ export interface Translations {
   filterStackBridge: string;
   filterAll: (n: number) => string;
   filterBoilerplate: (n: number) => string;
+  approveBoilerplateBtn: (n: number) => string;
+  expandAllDiffs: string;
+  collapseAllDiffs: string;
   approvedProgress: (done: number, total: number) => string;
   goToVerification: string;
   verdictOk: string;
@@ -123,6 +249,7 @@ export interface Translations {
   passedByAgent: (done: number, total: number) => string;
   verifiedByHuman: (done: number, total: number) => string;
   pbiClosed: string;
+  reopenPbi: string;
   closePbi: string;
   verdictVerified: string;
   verdictRecheck: string;
@@ -141,8 +268,24 @@ export interface Translations {
 }
 
 const EN: Translations = {
-  liveConnected: 'Live SSE connected',
-  reconnecting: 'Reconnecting...',
+  undo: 'Undo',
+  cancel: 'Cancel',
+  reset: 'Reset',
+  edit: 'Edit',
+  save: 'Save',
+  delete: 'Delete',
+  close: 'Close',
+  copied: 'Copied!',
+  copy: 'Copy',
+  expand: 'Expand',
+  collapse: 'Collapse',
+  showMore: (n) => `+${n} more`,
+  showLess: 'Show less',
+  hideTips: 'Hide hints',
+  showTips: 'Show hints',
+
+  liveConnected: 'Live SSE connected — updates from Cursor appear automatically',
+  reconnecting: 'Reconnecting to local DevBrief server...',
   refreshList: 'Refresh sessions',
   searchPlaceholder: 'Search PBI or task...',
   noSessionsHint: 'No sessions yet. Ask Cursor to start a PBI with devbrief, or run devbrief demo.',
@@ -152,6 +295,7 @@ const EN: Translations = {
   questionsShort: 'Questions',
   reviewShort: 'Review',
   testsShort: 'Checks',
+  toggleSidebarTip: 'Collapse or expand the sessions sidebar for wider diagram and diff reading.',
   phases: {
     onboarding: 'Onboarding',
     spec_approved: 'Spec OK',
@@ -160,19 +304,283 @@ const EN: Translations = {
     verification: 'Verify',
     done: 'Done',
   },
+  phaseDescriptions: {
+    onboarding: 'Phase 1: Understand the task, diagrams, terms, and Blast Radius before coding.',
+    spec_approved: 'Context and invariants approved — Cursor is clear to implement.',
+    implementing: 'Cursor agent is actively implementing changes across repos.',
+    review: 'Phase 2: Decision-first behavioral review of high-risk changes & stack translations.',
+    verification: 'Phase 3: Verify feature + regression checks and inspect screenshots/DB proofs.',
+    done: 'PBI verified and completed.',
+  },
 
   phaseLabel: 'Phase',
   waitingAgent: 'Waiting for agent',
   reviewComments: 'Review items',
-  copyPromptTitle: 'Copy ready-to-paste prompt for Cursor so the agent picks up your questions, answers, and review feedback',
+  agentQueueBtn: 'Agent Queue',
+  copyPromptTitle: 'Copy ready-to-paste handoff prompt for Cursor',
   promptCopied: 'Prompt copied!',
   promptForCursor: 'Prompt for Cursor',
+  exportReportBtn: 'Export MD',
+  exportReportCopied: 'Markdown copied!',
+  guideBtn: 'Guide',
   toggleTheme: 'Toggle theme',
   agentWorking: 'Agent working:',
   tabOnboarding: '1. Context Onboarding',
   tabReview: '2. Decision-First Review',
   tabVerification: '3. Regressions & Evidence',
   newCount: (n) => `${n} new`,
+
+  tips: {
+    promptForCursor: {
+      title: 'Copy Handoff Prompt',
+      desc: 'Copies a smart 1-line prompt telling Cursor to read your queued questions, answers, and review verdicts via devbrief_get_human_feedback.',
+    },
+    agentQueue: {
+      title: 'Pending Agent Queue',
+      desc: 'View, edit, or cancel every question, review comment, and re-check waiting for Cursor. Nothing is sent automatically until you prompt Cursor.',
+    },
+    exportReport: {
+      title: 'Export PR / ADO Summary',
+      desc: 'Copies a clean Markdown summary (Overview, Approved Invariants, Key Changes, Verification Evidence) ready to paste into Azure DevOps or a PR.',
+    },
+    guide: {
+      title: 'Built-in Guide & Mini-Tutorial',
+      desc: 'Interactive 5-step walkthrough of how DevBrief + Cursor work together, plus ready-to-copy prompts and shortcuts.',
+    },
+    langSwitch: {
+      title: 'UI Language (EN / RU)',
+      desc: 'Switches all interface labels, tooltips, and generated Cursor prompts between English and Russian.',
+    },
+    themeSwitch: {
+      title: 'Color Theme',
+      desc: 'Toggle between dark and light workbench themes.',
+    },
+    tabOnboarding: {
+      title: 'Phase 1 — Context Onboarding',
+      desc: 'Build a clear mental model before code is written: 1-screen map, AS-IS/TO-BE diagrams, bite-sized steps, glossary, and Blast Radius invariants.',
+    },
+    tabReview: {
+      title: 'Phase 2 — Decision-First Review',
+      desc: 'Review AI-generated code by behavioral risk and agent choices instead of reading 50 files alphabetically. Includes C# → Python translations.',
+    },
+    tabVerification: {
+      title: 'Phase 3 — Regressions & Evidence',
+      desc: 'Inspect browser screenshots, SQL results, and regression checks proving the feature works and neighboring services did not break.',
+    },
+    markUnderstood: {
+      title: 'Personal Progress Toggle',
+      desc: 'Marks this step as understood for your own tracking. Reversible anytime; does not trigger the agent.',
+    },
+    explainSimpler: {
+      title: 'Ask Agent to Explain Simpler',
+      desc: 'Queues a clarification question on this step. You can edit or cancel it anytime before prompting Cursor.',
+    },
+    approveInvariant: {
+      title: 'Approve Mandatory Invariant',
+      desc: 'Confirms this rule MUST NOT break. Cursor reads approved invariants via MCP and verifies them during implementation and regression checks.',
+    },
+    addInvariant: {
+      title: 'Add Your Own Invariant',
+      desc: 'Know a subtle edge case the agent missed? Add it here so Cursor sees it as a mandatory safeguard.',
+    },
+    approveSpec: {
+      title: 'Approve Context & Unblock Coding',
+      desc: 'Marks Phase 1 complete so Cursor knows you reviewed the context, answered questions, and approved invariants. Can be undone anytime.',
+    },
+    unapproveSpec: {
+      title: 'Revoke Spec Approval',
+      desc: 'Moves the session back to Onboarding if you want to adjust questions or invariants before implementation.',
+    },
+    glossarySimpler: {
+      title: 'Queue Simpler Term Explanation',
+      desc: 'Adds a request to the Agent Queue asking Cursor to explain this term using a concrete example from your project (cancellable anytime).',
+    },
+    verdictOk: {
+      title: 'Approve Behavioral Change',
+      desc: 'Marks this review card as accepted. Click again to reset back to pending.',
+    },
+    verdictAskWhy: {
+      title: 'Ask Why Agent Chose This',
+      desc: 'Flags this card for Cursor to explain its reasoning or trade-offs without changing code yet. Click again to undo.',
+    },
+    verdictFix: {
+      title: 'Request Code Change',
+      desc: 'Adds this card (and your comment) to Cursor’s fix list via devbrief_get_human_feedback. Click again to undo.',
+    },
+    resetVerdict: {
+      title: 'Reset Verdict',
+      desc: 'Clears your verdict back to pending and removes this card from the pending Agent Queue.',
+    },
+    approveBoilerplate: {
+      title: 'Bulk-Approve Boilerplate',
+      desc: 'Marks all low-risk plumbing/DTO/DI boilerplate cards as approved in one click so you can focus on real logic.',
+    },
+    goToVerification: {
+      title: 'Move to Verification Phase',
+      desc: 'Marks review ready and signals Cursor to run services, test Blast Radius regressions, and attach evidence.',
+    },
+    verdictVerified: {
+      title: 'Accept Evidence',
+      desc: 'Confirms the attached screenshot/SQL/log proves this scenario passes. Click again to reset.',
+    },
+    verdictRecheck: {
+      title: 'Request Re-check / More Evidence',
+      desc: 'Queues this scenario back for Cursor to re-test or capture an additional edge case. Click again to undo.',
+    },
+    closePbi: {
+      title: 'Mark PBI Done',
+      desc: 'Marks this DevBrief session as completed. Can be reopened anytime.',
+    },
+    reopenPbi: {
+      title: 'Reopen Session',
+      desc: 'Returns the session from Done back to Verification.',
+    },
+    approveDoc: {
+      title: 'Approve Living-Doc Update',
+      desc: 'Tells Cursor to apply this proposed update to root docs/specs so future tasks start with accurate documentation. Click again to undo.',
+    },
+    skipDoc: {
+      title: 'Skip Doc Update',
+      desc: 'Marks this documentation suggestion as skipped. Click again to undo.',
+    },
+    expandDiagram: {
+      title: 'Fullscreen Diagram & Zoom',
+      desc: 'Opens this Mermaid diagram in a large zoomable modal — ideal for complex multi-service flows.',
+    },
+    copyMermaid: {
+      title: 'Copy Mermaid Source',
+      desc: 'Copies the raw Mermaid diagram code to your clipboard (great for pasting into Azure DevOps Wiki or PRs).',
+    },
+    cancelFeedback: {
+      title: 'Cancel & Remove Request',
+      desc: 'Immediately deletes this pending question so it will NOT be sent to Cursor.',
+    },
+    editFeedback: {
+      title: 'Edit Question',
+      desc: 'Modify the wording of this pending question before Cursor reads it.',
+    },
+  },
+
+  onboardingTipBanner:
+    'Goal here: build a clear mental model before code is generated. Read top-to-bottom, click highlighted terms, queue questions on anything fuzzy (cancellable anytime), approve invariants, then hand off to Cursor.',
+  reviewTipBanner:
+    'Goal here: review behavior, contracts, and agent assumptions — not boilerplate. Click any verdict again to undo, leave comments on risky cards, then copy "Prompt for Cursor".',
+  verificationTipBanner:
+    'Goal here: verify concrete proof (screenshots, SQL rows, logs) that both the new PBI and neighboring Blast Radius features work cleanly.',
+
+  toastQuestionQueued: 'Question queued for Cursor (nothing sent yet).',
+  toastQuestionCancelled: 'Queued question cancelled.',
+  toastQuestionUpdated: 'Question updated.',
+  toastSpecApproved: 'Context & spec approved.',
+  toastSpecReverted: 'Spec approval revoked — back to Onboarding.',
+  toastVerdictSaved: 'Verdict saved.',
+  toastVerdictReset: 'Verdict reset to pending.',
+  toastInvariantAdded: 'Custom invariant added for Cursor.',
+  toastBoilerplateApproved: 'All boilerplate cards approved.',
+  toastCopiedReport: 'Markdown summary copied — ready for Azure DevOps or PR!',
+  toastCopiedPrompt: 'Handoff prompt copied — paste it into Cursor chat.',
+
+  queueTitle: 'Agent Queue & Pending Actions',
+  queueSubtitle:
+    'Everything listed here stays local until you paste "Prompt for Cursor" into chat. Edit or cancel anything freely.',
+  queueEmpty: 'Nothing pending for Cursor right now. All clear!',
+  queueSectionQuestions: 'Queued Questions / Explain Simpler',
+  queueSectionReview: 'Review Cards Needing Agent Action',
+  queueSectionRecheck: 'Verification Scenarios to Re-check',
+  queueSectionDocs: 'Approved Living-Doc Updates',
+  queueAddGeneralTitle: 'Add a general question or instruction for Cursor',
+  queueAddGeneralPlaceholder: 'e.g. Where is the feature flag for this service configured?',
+  queueAddGeneralBtn: 'Add to queue',
+  queuePromptPreview: 'Handoff prompt preview (will be copied for Cursor):',
+  queueJumpToTab: 'Open',
+
+  guideModalTitle: 'DevBrief Guide & Mini-Tutorial',
+  guideModalSubtitle: 'Master the Human ↔ Web UI ↔ MCP ↔ Cursor workflow in 60 seconds',
+  guideSteps: [
+    {
+      title: '1. Zero-blindness loop (Nothing fires behind your back)',
+      subtitle: 'Your browser is a safe local control plane.',
+      bullets: [
+        'Cursor writes diagrams, step-by-step explanations, review cards, and screenshots here via MCP.',
+        'Every click you make (questions, verdicts, invariants) is saved locally and can be edited or undone anytime.',
+        'Nothing is sent to Cursor automatically — when you are ready, click "Prompt for Cursor" and paste it in chat.',
+      ],
+      callout: 'Tip: Click the "Agent Queue" pill in the header at any time to review, edit, or cancel queued items.',
+    },
+    {
+      title: '2. Phase 1 — Incremental Onboarding (Before coding)',
+      subtitle: 'Understand the system like a beginner in 10 minutes instead of guessing.',
+      bullets: [
+        'Start with the 1-Screen Task Map and click "Expand" on Mermaid diagrams to zoom large flows.',
+        'Read Walkthrough steps one by one. Click any blue underlined Glossary term for a plain-language definition & analogy.',
+        'Hit "Explain simpler" on confusing steps, check off Blast Radius invariants (or add your own!), and answer Open Questions.',
+      ],
+      callout: 'Once the picture is clear, click "Approve Context → Allow Implementation".',
+    },
+    {
+      title: '3. Phase 2 — Decision-First Code Review',
+      subtitle: 'Stop skimming 60 alphabetical files in an unfamiliar stack.',
+      bullets: [
+        'Default filter hides boilerplate so you focus strictly on Contracts, Database, Business Logic, and Agent Decisions.',
+        'Look for purple "Stack Bridge" callouts — they translate C# / .NET idioms directly into Python mental models.',
+        'Click Approve / Ask Why / Request Change (click again to reset), or jump straight to the exact line via "Open in Cursor →".',
+      ],
+      callout: 'Use "Approve boilerplate" to clear low-risk plumbing cards in one click.',
+    },
+    {
+      title: '4. Phase 3 — Regressions & Evidence Pack',
+      subtitle: 'Replace "I hope nothing broke" with concrete visual & DB proof.',
+      bullets: [
+        'Every scenario ties back to the PBI or a Blast Radius regression check.',
+        'Click any Before/After screenshot to zoom in full-screen; inspect attached SQL query results and worker logs.',
+        'Approve living-doc proposals so root specs stay up to date for the next PBI, and use "Export MD" to paste a clean report into Azure DevOps!',
+      ],
+      callout: 'If something looks off, click "Re-check" with a note and Cursor will re-run and attach fresh proof.',
+    },
+    {
+      title: '5. Ready-to-copy Cursor Prompts & Shortcuts',
+      subtitle: 'Copy any starter prompt below directly into Cursor chat.',
+      bullets: [
+        'Use the prompt cheat sheet right below for starting PBIs, syncing feedback, generating reviews, and collecting evidence.',
+        'Keyboard shortcuts let you fly through reviews without reaching for the mouse.',
+      ],
+      callout: 'You can reopen this Guide anytime by pressing "?" or clicking Guide in the header.',
+    },
+  ],
+  guidePromptsTitle: 'Cursor Prompt Cheat Sheet (1-Click Copy)',
+  guidePrompts: [
+    {
+      label: 'Phase 0: Start PBI Onboarding',
+      when: 'When picking up a new Azure DevOps PBI',
+      text: 'Take PBI #<ID> from Azure DevOps. Scan the monorepo via devbrief_scan_workspace, read relevant root docs, impacted /repos services, and check DB tables if needed. Create a devbrief session and build an incremental beginner-friendly onboarding guide, AS-IS/TO-BE Mermaid diagrams, glossary, and Blast Radius invariants. Do NOT edit code yet; share the DevBrief UI link.',
+    },
+    {
+      label: 'Sync Feedback / Continue',
+      when: 'After asking questions or approving spec in UI',
+      text: 'Call devbrief_get_human_feedback for the current session. Answer all pending questions via devbrief_reply_to_feedback, respect my Open Question answers and approved invariants, and proceed.',
+    },
+    {
+      label: 'Phase 2: Decision-First Review',
+      when: 'Right after Cursor finishes implementing',
+      text: 'Inspect git diffs across modified repos and publish a Decision-First code review in devbrief via devbrief_publish_review. Group by risk/behavior, explicitly call out every assumption you made, add Python mental-model translations (stackBridgeNote) for C# code, and put DTO/DI plumbing under boilerplate.',
+    },
+    {
+      label: 'Phase 3: Regression & Evidence Pack',
+      when: 'Before opening the PR / closing the PBI',
+      text: 'Start the affected services locally, run the new PBI flow plus regression checks for every approved Blast Radius invariant, and attach browser screenshots + SQL/API proofs in devbrief via devbrief_set_verification_plan and devbrief_attach_evidence. Also propose root doc updates via devbrief_propose_doc_updates.',
+    },
+  ],
+  guideShortcutsTitle: 'Keyboard Shortcuts',
+  guideShortcuts: [
+    { keys: '1 / 2 / 3', desc: 'Switch between Onboarding, Review, and Verification tabs' },
+    { keys: 'Q', desc: 'Open / close the Pending Agent Queue drawer' },
+    { keys: '[', desc: 'Collapse / expand the left sessions sidebar' },
+    { keys: '?', desc: 'Open this Guide & Mini-Tutorial' },
+    { keys: 'Esc', desc: 'Close any open modal, lightbox, or drawer' },
+  ],
+  guidePrev: 'Previous',
+  guideNext: 'Next',
+  guideDone: 'Got it!',
 
   welcomeTitle: 'Welcome to DevBrief',
   welcomeDesc:
@@ -190,6 +598,7 @@ devbrief demo
   onboardingEmptyDesc:
     'Ask Cursor to populate this session using MCP tools devbrief_set_overview and devbrief_upsert_walkthrough.',
   oneScreenMap: '1-Screen Task Map',
+  affectedServicesLabel: (n) => `Affected services (${n})`,
   businessGoal: 'BUSINESS GOAL',
   whyNow: 'CONTEXT / WHY NOW',
   relevantDocs: 'Relevant specs & docs from monorepo root:',
@@ -200,9 +609,9 @@ devbrief demo
   toBeBtn: 'TO-BE',
   asIsBadge: 'AS-IS (current)',
   toBeBadge: 'TO-BE (after PBI)',
+  diagramModalTitle: 'Architecture Diagram Viewer',
   termLabel: 'Term',
   explainEvenSimpler: 'Explain even simpler',
-  close: 'Close',
   analogyLabel: 'Analogy:',
   whereUsedLabel: 'Where used:',
   walkthroughTitle: 'Incremental Walkthrough (Step by Step)',
@@ -222,12 +631,17 @@ devbrief demo
     'What happens if this service crashes mid-flight?',
   ],
   askPlaceholder: 'What is unclear in this step? The agent will reply right here...',
-  cancel: 'Cancel',
-  sendQuestion: 'Send question to agent',
+  sendQuestion: 'Add to Agent Queue',
   yourQuestion: 'Your question:',
   agentReply: 'Agent reply:',
-  awaitingCursorReply: 'Waiting for Cursor reply (click "Prompt for Cursor" in the header)',
+  awaitingCursorReply: 'Queued for Cursor — click "Prompt for Cursor" when ready, or cancel anytime',
   blastRadiusTitle: 'Blast Radius & Invariants — What MUST NOT Break',
+  addInvariantBtn: 'Add invariant',
+  addInvariantServicePh: 'Service (e.g. repos/billing-worker)',
+  addInvariantAreaPh: 'Feature / table / job area',
+  addInvariantRulePh: 'Invariant rule that MUST NOT break...',
+  addInvariantRiskPh: 'What could break if missed? (optional)',
+  addedByYouBadge: 'Added by you',
   approveInvariant: 'Approve invariant',
   howItWorksNow: 'HOW IT CURRENTLY WORKS',
   whatCouldBreak: 'WHAT COULD BREAK',
@@ -235,11 +649,12 @@ devbrief demo
   dbOrApiFact: 'DB / API fact:',
   openQuestionsTitle: 'Open Questions & Agent Assumptions',
   specApprovedBtn: 'Context & Spec Approved ✓',
+  unapproveSpecBtn: 'Revoke',
   approveSpecBtn: 'Approve Context → Allow Implementation',
   noOpenQuestions: 'No ambiguities found — you can approve the context and start implementation.',
   agentDefaultAssumption: 'Agent default assumption:',
   customAnswerPlaceholder: 'Or write your own answer / constraint...',
-  save: 'Save',
+  clearAnswer: 'Clear',
   glossaryTitle: (n) => `Task Glossary (${n})`,
   glossaryFilterPlaceholder: 'Filter terms...',
   simplerBtn: 'Simpler',
@@ -253,8 +668,11 @@ devbrief demo
   filterStackBridge: 'New Stack Bridge',
   filterAll: (n) => `All (${n})`,
   filterBoilerplate: (n) => `Boilerplate (${n})`,
+  approveBoilerplateBtn: (n) => `Approve boilerplate (${n})`,
+  expandAllDiffs: 'Expand diffs',
+  collapseAllDiffs: 'Collapse diffs',
   approvedProgress: (done, total) => `Approved: ${done}/${total}`,
-  goToVerification: 'Proceed to Verification & Evidence',
+  goToVerification: 'Proceed to Verification',
   verdictOk: 'Approve',
   verdictAskWhy: 'Ask Why',
   verdictFix: 'Request Change',
@@ -283,6 +701,7 @@ devbrief demo
   passedByAgent: (done, total) => `Passed by agent: ${done}/${total}`,
   verifiedByHuman: (done, total) => `Verified by you: ${done}/${total}`,
   pbiClosed: 'PBI Completed ✓',
+  reopenPbi: 'Reopen',
   closePbi: 'Complete & Close PBI',
   verdictVerified: 'Verified',
   verdictRecheck: 'Re-check',
@@ -306,8 +725,24 @@ devbrief demo
 };
 
 const RU: Translations = {
-  liveConnected: 'Live SSE подключён',
-  reconnecting: 'Переподключение...',
+  undo: 'Отменить',
+  cancel: 'Отмена',
+  reset: 'Сбросить',
+  edit: 'Изменить',
+  save: 'Сохранить',
+  delete: 'Удалить',
+  close: 'Закрыть',
+  copied: 'Скопировано!',
+  copy: 'Копировать',
+  expand: 'Развернуть',
+  collapse: 'Свернуть',
+  showMore: (n) => `+ещё ${n}`,
+  showLess: 'Скрыть',
+  hideTips: 'Скрыть подсказки',
+  showTips: 'Показать подсказки',
+
+  liveConnected: 'Live SSE подключён — обновления от Cursor прилетают автоматически',
+  reconnecting: 'Переподключение к локальному серверу DevBrief...',
   refreshList: 'Обновить список',
   searchPlaceholder: 'Поиск PBI или задачи...',
   noSessionsHint: 'Сессий пока нет. Попроси Cursor начать PBI через devbrief или запусти devbrief demo.',
@@ -317,6 +752,7 @@ const RU: Translations = {
   questionsShort: 'Вопросы',
   reviewShort: 'Ревью',
   testsShort: 'Тесты',
+  toggleSidebarTip: 'Свернуть или развернуть левую панель сессий, чтобы было шире читать диаграммы и diff.',
   phases: {
     onboarding: 'Погружение',
     spec_approved: 'Спека ОК',
@@ -325,19 +761,283 @@ const RU: Translations = {
     verification: 'Проверка',
     done: 'Готово',
   },
+  phaseDescriptions: {
+    onboarding: 'Этап 1: Разобраться в задаче, схемах, терминах и Blast Radius до написания кода.',
+    spec_approved: 'Контекст и инварианты утверждены — агент может писать код.',
+    implementing: 'Агент Cursor сейчас реализует изменения в репозиториях.',
+    review: 'Этап 2: Смысловое ревью критичных изменений, решений агента и перевода стека.',
+    verification: 'Этап 3: Проверка новой фичи, регрессий, скриншотов и данных в БД.',
+    done: 'PBI проверен и закрыт.',
+  },
 
   phaseLabel: 'Фаза',
-  waitingAgent: 'Ждёт ответа агента',
+  waitingAgent: 'Ждёт агента',
   reviewComments: 'Замечания ревью',
-  copyPromptTitle: 'Скопировать готовый промпт для Cursor, чтобы агент забрал твои вопросы, ответы и замечания',
+  agentQueueBtn: 'Очередь агента',
+  copyPromptTitle: 'Скопировать готовый промпт передачи в Cursor',
   promptCopied: 'Промпт скопирован!',
   promptForCursor: 'Промпт для Cursor',
+  exportReportBtn: 'Экспорт MD',
+  exportReportCopied: 'Markdown скопирован!',
+  guideBtn: 'Гайд',
   toggleTheme: 'Переключить тему',
   agentWorking: 'Агент работает:',
   tabOnboarding: '1. Погружение в контекст',
   tabReview: '2. Смысловое ревью',
   tabVerification: '3. Регрессии и эвиденсы',
   newCount: (n) => `${n} новых`,
+
+  tips: {
+    promptForCursor: {
+      title: 'Скопировать промпт для Cursor',
+      desc: 'Копирует точный 1-строчный промпт, по которому Cursor заберёт все твои вопросы, ответы и замечания через devbrief_get_human_feedback.',
+    },
+    agentQueue: {
+      title: 'Очередь действий для агента',
+      desc: 'Просмотр, правка и отмена любых вопросов, замечаний ревью и перепроверок. Ничего не уходит в Cursor само, пока ты не вставишь промпт.',
+    },
+    exportReport: {
+      title: 'Экспорт отчёта для PR / Azure DevOps',
+      desc: 'Копирует аккуратный Markdown-отчёт (суть задачи, инварианты, ключевые изменения, эвиденсы) — удобно вставить в комментарий PBI или описание PR.',
+    },
+    guide: {
+      title: 'Встроенный гайд и мини-туториал',
+      desc: 'Интерактивный разбор процесса DevBrief + Cursor за 5 шагов, шпаргалка промптов в 1 клик и горячие клавиши.',
+    },
+    langSwitch: {
+      title: 'Язык интерфейса (EN / RU)',
+      desc: 'Мгновенно переключает интерфейс, подсказки и генерируемые промпты между английским и русским.',
+    },
+    themeSwitch: {
+      title: 'Тема оформления',
+      desc: 'Переключение между тёмной и светлой темой.',
+    },
+    tabOnboarding: {
+      title: 'Этап 1 — Погружение в контекст',
+      desc: 'Собери ясную картину в голове до кода: карта на 1 экран, схемы AS-IS/TO-BE, шаги для новичка, глоссарий и инварианты Blast Radius.',
+    },
+    tabReview: {
+      title: 'Этап 2 — Смысловое ревью',
+      desc: 'Ревью по рискам, контрактам и решениям агента вместо чтения 50 файлов по алфавиту. Включает перевод C# → Python.',
+    },
+    tabVerification: {
+      title: 'Этап 3 — Регрессии и эвиденсы',
+      desc: 'Проверка конкретных доказательств (скриншоты, SQL, логи), что новая фича работает, а соседние сервисы не сломались.',
+    },
+    markUnderstood: {
+      title: 'Личный прогресс изучения',
+      desc: 'Отмечает шаг как понятый только для тебя. Можно снять галочку в любой момент; агенту ничего не отправляется.',
+    },
+    explainSimpler: {
+      title: 'Попросить агента объяснить проще',
+      desc: 'Добавляет вопрос по этому шагу в Очередь агента. Его можно отредактировать или отменить в любой момент до запуска Cursor.',
+    },
+    approveInvariant: {
+      title: 'Утвердить обязательный инвариант',
+      desc: 'Подтверждает правило, которое НЕЛЬЗЯ сломать. Cursor заберёт его через MCP и проверит при реализации и регрессиях.',
+    },
+    addInvariant: {
+      title: 'Добавить свой инвариант',
+      desc: 'Помнишь скрытый кейс, который агент не заметил? Добавь его сюда, и Cursor получит его как обязательное ограничение.',
+    },
+    approveSpec: {
+      title: 'Утвердить контекст → разрешить код',
+      desc: 'Фиксирует, что ты разобрался в задаче, ответил на вопросы и утвердил инварианты. Можно откатить в любой момент.',
+    },
+    unapproveSpec: {
+      title: 'Откатить утверждение спеки',
+      desc: 'Возвращает сессию обратно в Погружение, если нужно доуточнить вопросы или инварианты.',
+    },
+    glossarySimpler: {
+      title: 'Запросить более простое объяснение термина',
+      desc: 'Кладёт запрос в Очередь агента (можно сразу нажать «Отменить» в уведомлении или удалить в Очереди агента).',
+    },
+    verdictOk: {
+      title: 'Одобрить изменение',
+      desc: 'Отмечает карточку ревью как принятую. Повторный клик сбрасывает статус.',
+    },
+    verdictAskWhy: {
+      title: 'Спросить агента «почему так?»',
+      desc: 'Помечает карточку, чтобы Cursor объяснил выбор решения без правки кода. Повторный клик отменяет.',
+    },
+    verdictFix: {
+      title: 'Попросить исправить',
+      desc: 'Добавляет карточку (и твой комментарий) в список правок для Cursor. Повторный клик отменяет.',
+    },
+    resetVerdict: {
+      title: 'Сбросить вердикт',
+      desc: 'Возвращает карточку в состояние ожидания и убирает из Очереди агента.',
+    },
+    approveBoilerplate: {
+      title: 'Одобрить весь бойлерплейт',
+      desc: 'В 1 клик одобряет все низкорисковые карточки обвязки (DTO/DI/маппинги), чтобы не тратить на них время.',
+    },
+    goToVerification: {
+      title: 'Перейти к проверке и эвиденсам',
+      desc: 'Переводит задачу в фазу проверки, чтобы агент поднял сервисы, прогнал регрессии и приложил скриншоты.',
+    },
+    verdictVerified: {
+      title: 'Принять эвиденс',
+      desc: 'Подтверждает, что скриншот/SQL/лог доказывают корректную работу сценария. Повторный клик сбрасывает.',
+    },
+    verdictRecheck: {
+      title: 'Отправить на перепроверку',
+      desc: 'Возвращает сценарий в Очередь агента, чтобы перепроверить или доснять кейс. Повторный клик отменяет.',
+    },
+    closePbi: {
+      title: 'Закрыть PBI',
+      desc: 'Отмечает сессию как завершённую. Всегда можно переоткрыть обратно.',
+    },
+    reopenPbi: {
+      title: 'Переоткрыть сессию',
+      desc: 'Возвращает задачу из статуса «Готово» обратно в проверку.',
+    },
+    approveDoc: {
+      title: 'Согласовать обновление дока',
+      desc: 'Даёт агенту добро обновить корневую спеку, чтобы в следующих задачах доки не врали. Повторный клик отменяет.',
+    },
+    skipDoc: {
+      title: 'Пропустить обновление дока',
+      desc: 'Агент не будет трогать этот документ. Повторный клик отменяет.',
+    },
+    expandDiagram: {
+      title: 'Развернуть диаграмму и зум',
+      desc: 'Открывает Mermaid-схему на весь экран с масштабированием — удобно для крупных систем.',
+    },
+    copyMermaid: {
+      title: 'Скопировать код Mermaid',
+      desc: 'Копирует исходник диаграммы в буфер обмена (можно вставить в Azure DevOps Wiki или PR).',
+    },
+    cancelFeedback: {
+      title: 'Отменить и удалить запрос',
+      desc: 'Мгновенно удаляет этот вопрос из очереди — агент его не получит.',
+    },
+    editFeedback: {
+      title: 'Редактировать вопрос',
+      desc: 'Поправить формулировку вопроса до того, как его прочитает Cursor.',
+    },
+  },
+
+  onboardingTipBanner:
+    'Цель вкладки: собрать ясную картину задачи до генерации кода. Иди сверху вниз, кликай термины, задавай вопросы «Объясни проще» (всё можно отменить), отмечай инварианты и передавай в Cursor.',
+  reviewTipBanner:
+    'Цель вкладки: проверить поведение, контракты и решения агента, не утонув в бойлерплейте. Повторный клик по вердикту отменяет его.',
+  verificationTipBanner:
+    'Цель вкладки: увидеть реальные доказательства (скриншоты, строки БД, логи), что новая фича работает, а соседние сервисы из Blast Radius не сломались.',
+
+  toastQuestionQueued: 'Вопрос добавлен в Очередь агента (в Cursor ещё ничего не отправлено).',
+  toastQuestionCancelled: 'Вопрос из очереди отменён.',
+  toastQuestionUpdated: 'Текст вопроса обновлён.',
+  toastSpecApproved: 'Контекст и спека утверждены.',
+  toastSpecReverted: 'Утверждение спеки отменено — возврат в Погружение.',
+  toastVerdictSaved: 'Вердикт сохранён.',
+  toastVerdictReset: 'Вердикт сброшен.',
+  toastInvariantAdded: 'Твой инвариант добавлен для Cursor.',
+  toastBoilerplateApproved: 'Весь бойлерплейт одобрен.',
+  toastCopiedReport: 'Markdown-отчёт скопирован — можно вставлять в Azure DevOps или PR!',
+  toastCopiedPrompt: 'Промпт скопирован — вставь его в чат Cursor.',
+
+  queueTitle: 'Очередь агента и ожидающие действия',
+  queueSubtitle:
+    'Всё из этого списка хранится локально и не уходит в Cursor само, пока ты не вставишь «Промпт для Cursor». Любой пункт можно изменить или отменить.',
+  queueEmpty: 'Очередь для агента пуста — ничего не ждёт отправки!',
+  queueSectionQuestions: 'Вопросы / «Объясни проще»',
+  queueSectionReview: 'Карточки ревью, требующие внимания агента',
+  queueSectionRecheck: 'Сценарии на перепроверку',
+  queueSectionDocs: 'Согласованные обновления документации',
+  queueAddGeneralTitle: 'Добавить общий вопрос или инструкцию агенту',
+  queueAddGeneralPlaceholder: 'Например: Где настраивается feature flag для этого сервиса?',
+  queueAddGeneralBtn: 'Добавить в очередь',
+  queuePromptPreview: 'Превью промпта (будет скопирован для Cursor):',
+  queueJumpToTab: 'Перейти',
+
+  guideModalTitle: 'Встроенный гайд и мини-туториал DevBrief',
+  guideModalSubtitle: 'Как работает связка «Человек ↔ Web UI ↔ MCP ↔ Cursor» за 60 секунд',
+  guideSteps: [
+    {
+      title: '1. Полный контроль (ничего не уходит агенту само)',
+      subtitle: 'Браузер — твой безопасный локальный пульт управления.',
+      bullets: [
+        'Cursor наполняет этот интерфейс схемами, шагами, карточками ревью и скриншотами через MCP.',
+        'Любой твой клик (вопросы, вердикты, инварианты) сохраняется локально и его можно отменить или отредактировать.',
+        'Агент ничего не делает сам: когда будешь готов — жми «Промпт для Cursor» и вставляй в чат.',
+      ],
+      callout: 'Подсказка: в любой момент открой «Очередь агента» в шапке (клавиша Q), чтобы посмотреть, поправить или отменить отложенные вопросы.',
+    },
+    {
+      title: '2. Этап 1 — Порционное погружение (до кода)',
+      subtitle: 'Пойми задачу как новичок за 10 минут вместо работы вслепую.',
+      bullets: [
+        'Изучи «Карту задачи на 1 экран» и жми «Развернуть» на Mermaid-схемах, если сервисов много.',
+        'Читай шаги по порядку. Кликай на голубые термины глоссария — получишь простое объяснение и аналогию.',
+        'На непонятных местах жми «Объясни проще», утверждай инварианты в Blast Radius (или добавляй свои!) и отвечай на Open Questions.',
+      ],
+      callout: 'Когда картина ясна — жми «Утвердить контекст → разрешить код».',
+    },
+    {
+      title: '3. Этап 2 — Смысловое ревью кода',
+      subtitle: 'Хватит читать 60 файлов по алфавиту на новом стеке.',
+      bullets: [
+        'По умолчанию бойлерплейт скрыт — ты видишь только Контракты, БД, Бизнес-логику и Точки решений агента.',
+        'Фиолетовые блоки «Перевод на знакомый стек» переводят идиомы C#/.NET на понятную ментальную модель Python.',
+        'Ставь «Ок» / «Почему так?» / «Исправить» (повторный клик отменяет) или прыгай прямо на строку через «Открыть в Cursor →».',
+      ],
+      callout: 'Кнопка «Одобрить бойлерплейт» закрывает всю рутинную обвязку в 1 клик.',
+    },
+    {
+      title: '4. Этап 3 — Регрессии и эвиденсы',
+      subtitle: 'Вместо «надеюсь, ничего не сломали» — конкретные доказательства.',
+      bullets: [
+        'Сценарии покрывают и новую фичу, и соседние сервисы из Blast Radius.',
+        'Кликай на скриншоты «ДО / ПОСЛЕ» для увеличения, проверяй реальные строки из БД и логи.',
+        'Утверди обновления корневых доков и нажми «Экспорт MD», чтобы вставить готовый отчёт в Azure DevOps или PR!',
+      ],
+      callout: 'Если кейс не убедил — жми «Перепроверить» с комментарием, и агент доснимет доказательства.',
+    },
+    {
+      title: '5. Шпаргалка промптов для Cursor и горячие клавиши',
+      subtitle: 'Копируй готовые команды в чат Cursor одним кликом.',
+      bullets: [
+        'Ниже собраны 4 базовых промпта на все этапы жизни PBI — от старта до сбора эвиденсов.',
+        'Горячие клавиши позволяют переключаться по вкладкам и открывать очередь без мыши.',
+      ],
+      callout: 'Этот гайд всегда доступен по кнопке «Гайд» в шапке или клавише «?».',
+    },
+  ],
+  guidePromptsTitle: 'Шпаргалка промптов для Cursor (копирование в 1 клик)',
+  guidePrompts: [
+    {
+      label: 'Этап 0: Старт PBI и погружение',
+      when: 'Когда берёшь новый PBI из Azure DevOps',
+      text: 'Возьми PBI #<ID> из Azure DevOps. Просканируй монорепу через devbrief_scan_workspace, изучи доки в корне, затронутые сервисы в /repos и таблицы в БД. Создай сессию в devbrief и сделай порционное погружение как для новичка: карту, схемы AS-IS/TO-BE (Mermaid), глоссарий и Blast Radius с инвариантами. Код пока не пиши, дай ссылку на UI.',
+    },
+    {
+      label: 'Забрать фидбек / продолжить',
+      when: 'После вопросов, ответов или утверждения спеки в UI',
+      text: 'Вызови devbrief_get_human_feedback для текущей сессии. Ответь на все ожидающие вопросы через devbrief_reply_to_feedback, учти мои ответы на Open Questions и утверждённые инварианты, и продолжай.',
+    },
+    {
+      label: 'Этап 2: Смысловое ревью',
+      when: 'Сразу после того как Cursor дописал код',
+      text: 'Проанализируй git diff по изменённым репам и опубликуй смысловое ревью в devbrief через devbrief_publish_review. Раздели по рискам и поведению, явно выдели все свои допущения, для C# добавь перевод на ментальную модель Python (stackBridgeNote), а DTO/DI вынеси в boilerplate.',
+    },
+    {
+      label: 'Этап 3: Регрессии и эвиденсы',
+      when: 'Перед открытием PR / закрытием PBI',
+      text: 'Подними затронутые сервисы локально, прогони сценарий PBI и регрессии по всем утверждённым инвариантам Blast Radius, приложи скриншоты браузера и SQL/API-проверки в devbrief через devbrief_set_verification_plan и devbrief_attach_evidence. Также предложи правки корневых доков через devbrief_propose_doc_updates.',
+    },
+  ],
+  guideShortcutsTitle: 'Горячие клавиши',
+  guideShortcuts: [
+    { keys: '1 / 2 / 3', desc: 'Переключение вкладок: Погружение, Ревью, Проверки' },
+    { keys: 'Q', desc: 'Открыть / закрыть панель «Очередь агента»' },
+    { keys: '[', desc: 'Свернуть / развернуть левую панель сессий' },
+    { keys: '?', desc: 'Открыть этот гайд и мини-туториал' },
+    { keys: 'Esc', desc: 'Закрыть любое открытое окно, зум или панель' },
+  ],
+  guidePrev: 'Назад',
+  guideNext: 'Далее',
+  guideDone: 'Понятно!',
 
   welcomeTitle: 'Добро пожаловать в DevBrief',
   welcomeDesc:
@@ -355,6 +1055,7 @@ devbrief demo
   onboardingEmptyDesc:
     'Попроси Cursor наполнить эту сессию через MCP-тулы devbrief_set_overview и devbrief_upsert_walkthrough.',
   oneScreenMap: 'Карта задачи на 1 экран',
+  affectedServicesLabel: (n) => `Затронутые сервисы (${n})`,
   businessGoal: 'ЗАЧЕМ ЭТО БИЗНЕСУ',
   whyNow: 'КОНТЕКСТ / ПОЧЕМУ СЕЙЧАС',
   relevantDocs: 'Релевантные спеки и доки из корня монорепы:',
@@ -365,14 +1066,14 @@ devbrief demo
   toBeBtn: 'Как станет',
   asIsBadge: 'AS-IS (сейчас)',
   toBeBadge: 'TO-BE (после PBI)',
+  diagramModalTitle: 'Просмотр архитектурной схемы',
   termLabel: 'Термин',
   explainEvenSimpler: 'Объясни ещё проще',
-  close: 'Закрыть',
   analogyLabel: 'Аналогия:',
   whereUsedLabel: 'Где встречается:',
   walkthroughTitle: 'Порционное погружение (шаг за шагом)',
   walkthroughSubtitle:
-    'Кликай на подсвеченные термины. Если шаг неясен — жми «Объясни проще», вопрос уйдёт агенту.',
+    'Кликай на подсвеченные термины. Если шаг неясен — жми «Объясни проще», вопрос попадёт в Очередь агента (можно отменить в любой момент).',
   understoodProgress: (done, total, pct) => `Понято ${done} из ${total} (${pct}%)`,
   stepPrefix: (n) => `Шаг ${n}`,
   understood: 'Понятно',
@@ -387,12 +1088,17 @@ devbrief demo
     'Что случится, если этот сервис упадёт посередине?',
   ],
   askPlaceholder: 'Что именно непонятно в этом шаге? Агент ответит прямо сюда...',
-  cancel: 'Отмена',
-  sendQuestion: 'Отправить вопрос агенту',
+  sendQuestion: 'В очередь агента',
   yourQuestion: 'Твой вопрос:',
   agentReply: 'Ответ агента:',
-  awaitingCursorReply: 'Ожидает ответа Cursor (нажми «Промпт для Cursor» в шапке)',
+  awaitingCursorReply: 'В очереди для Cursor — нажми «Промпт для Cursor» когда будешь готов, или отмени',
   blastRadiusTitle: 'Зона риска (Blast Radius) и инварианты — что НЕЛЬЗЯ сломать',
+  addInvariantBtn: 'Добавить инвариант',
+  addInvariantServicePh: 'Сервис (напр. repos/billing-worker)',
+  addInvariantAreaPh: 'Фича / таблица / джоб',
+  addInvariantRulePh: 'Инвариант — правило, которое НЕЛЬЗЯ сломать...',
+  addInvariantRiskPh: 'Что может сломаться, если забыть? (опционально)',
+  addedByYouBadge: 'Добавлено тобой',
   approveInvariant: 'Утвердить инвариант',
   howItWorksNow: 'КАК РАБОТАЕТ СЕЙЧАС',
   whatCouldBreak: 'ЧТО МОЖЕТ СЛОМАТЬСЯ',
@@ -400,11 +1106,12 @@ devbrief demo
   dbOrApiFact: 'Факт из БД/API:',
   openQuestionsTitle: 'Открытые вопросы и допущения агента',
   specApprovedBtn: 'Контекст и спека утверждены ✓',
+  unapproveSpecBtn: 'Откатить',
   approveSpecBtn: 'Утвердить контекст → разрешить агенту писать код',
   noOpenQuestions: 'Неоднозначностей не найдено — можно утверждать контекст и переходить к реализации.',
   agentDefaultAssumption: 'Допущение агента по умолчанию:',
   customAnswerPlaceholder: 'Или напиши свой ответ / уточнение...',
-  save: 'Сохранить',
+  clearAnswer: 'Очистить',
   glossaryTitle: (n) => `Словарь терминов этой задачи (${n})`,
   glossaryFilterPlaceholder: 'Фильтр по терминам...',
   simplerBtn: 'Ещё проще',
@@ -418,8 +1125,11 @@ devbrief demo
   filterStackBridge: 'Перевод нового стека',
   filterAll: (n) => `Все (${n})`,
   filterBoilerplate: (n) => `Бойлерплейт (${n})`,
+  approveBoilerplateBtn: (n) => `Одобрить бойлерплейт (${n})`,
+  expandAllDiffs: 'Развернуть diff',
+  collapseAllDiffs: 'Свернуть diff',
   approvedProgress: (done, total) => `Одобрено: ${done}/${total}`,
-  goToVerification: 'Перейти к проверкам и эвиденсам',
+  goToVerification: 'Перейти к проверкам',
   verdictOk: 'Ок',
   verdictAskWhy: 'Почему так?',
   verdictFix: 'Исправить',
@@ -448,6 +1158,7 @@ devbrief demo
   passedByAgent: (done, total) => `Пройдено агентом: ${done}/${total}`,
   verifiedByHuman: (done, total) => `Принято тобой: ${done}/${total}`,
   pbiClosed: 'PBI закрыт ✓',
+  reopenPbi: 'Переоткрыть',
   closePbi: 'Завершить и закрыть PBI',
   verdictVerified: 'Принято',
   verdictRecheck: 'Перепроверить',
@@ -456,7 +1167,7 @@ devbrief demo
   beforeShort: 'ДО',
   afterShort: 'ПОСЛЕ',
   recheckPlaceholder: 'Что ещё проверить или какой кейс доснять агенту...',
-  sendRecheck: 'Отправить на перепроверку',
+  sendRecheck: 'На перепроверку',
   livingDocsTitle: 'Обновление живой документации (чтобы не терять контекст в будущих задачах)',
   appliedDoc: 'Применено ✓',
   approveDocUpdate: 'Обновить док',

@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import { RefreshCw, Trash2 } from 'lucide-react';
 import type { SessionPhase, SessionSummary } from '../types';
 import type { Translations } from '../i18n';
+import { Tooltip } from './Tooltip';
 
 interface SidebarProps {
   sessions: SessionSummary[];
   activeId: string | null;
   connected: boolean;
   dataDir: string;
+  collapsed: boolean;
   t: Translations;
   onSelect: (id: string) => void;
   onRefresh: () => void;
@@ -28,12 +30,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
   activeId,
   connected,
   dataDir,
+  collapsed,
   t,
   onSelect,
   onRefresh,
   onDelete,
 }) => {
   const [query, setQuery] = useState('');
+
+  if (collapsed) return null;
 
   const filtered = sessions.filter((s) => {
     const q = query.trim().toLowerCase();
@@ -49,20 +54,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <aside className="sidebar">
       <div className="sidebar-top">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div className="brand">
-            <span
-              className="brand-dot"
-              style={{
-                background: connected ? 'var(--green)' : 'var(--amber)',
-                boxShadow: connected ? '0 0 8px var(--green)' : 'none',
-              }}
-              title={connected ? t.liveConnected : t.reconnecting}
-            />
-            DevBrief
-          </div>
-          <button className="btn btn-sm" onClick={onRefresh} title={t.refreshList}>
-            <RefreshCw size={13} />
-          </button>
+          <Tooltip
+            title="DevBrief Live Connection"
+            description={connected ? t.liveConnected : t.reconnecting}
+          >
+            <div className="brand">
+              <span
+                className="brand-dot"
+                style={{
+                  background: connected ? 'var(--green)' : 'var(--amber)',
+                  boxShadow: connected ? '0 0 8px var(--green)' : 'none',
+                }}
+              />
+              DevBrief
+            </div>
+          </Tooltip>
+          <Tooltip description={t.refreshList}>
+            <button className="btn btn-sm" onClick={onRefresh} aria-label={t.refreshList}>
+              <RefreshCw size={13} />
+            </button>
+          </Tooltip>
         </div>
         <div className="brand-sub">MCP Workbench • Context → Review → Evidence</div>
         <input

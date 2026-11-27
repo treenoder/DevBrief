@@ -4,18 +4,23 @@ import {
   Database,
   FileText,
   Image as ImageIcon,
+  Info,
   RotateCcw,
   ShieldCheck,
   Terminal,
 } from 'lucide-react';
-import type { DevBriefSession, EvidenceItem, VerificationKind } from '../types';
+import type { DevBriefSession, EvidenceItem, VerificationKind, VerificationScenario } from '../types';
 import type { Translations } from '../i18n';
 import { api, assetUrl, buildCursorUri } from '../api';
+import { Tooltip } from './Tooltip';
 
 interface VerificationTabProps {
   session: DevBriefSession;
   t: Translations;
+  showTips: boolean;
+  onToggleTips: () => void;
   onUpdate: (session: DevBriefSession) => void;
+  onNotify: (msg: string, tone?: 'info' | 'success' | 'warning') => void;
 }
 
 const KIND_CLS: Record<VerificationKind, string> = {
@@ -32,7 +37,14 @@ const STATUS_BADGE: Record<string, string> = {
   pending: 'badge-neutral',
 };
 
-export const VerificationTab: React.FC<VerificationTabProps> = ({ session, t, onUpdate }) => {
+export const VerificationTab: React.FC<VerificationTabProps> = ({
+  session,
+  t,
+  showTips,
+  onToggleTips,
+  onUpdate,
+  onNotify,
+}) => {
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [comments, setComments] = useState<Record<string, string>>({});
 
@@ -41,14 +53,23 @@ export const VerificationTab: React.FC<VerificationTabProps> = ({ session, t, on
     (v) => v.humanVerdict === 'verified'
   ).length;
 
-  const handleVerdict = async (scenarioId: string, verdict: 'verified' | 'recheck') => {
-    onUpdate(
-      await api.setVerificationVerdict(session.id, scenarioId, verdict, comments[scenarioId])
-    );
+  const handleToggleVerdict = async (
+    sc: VerificationScenario,
+    verdict: 'verified' | 'recheck'
+  ) => {
+    const next = sc.humanVerdict === verdict ? 'pending' : verdict;
+    const comment = next === 'pending' ? '' : (comments[sc.id] ?? sc.humanComment ?? '');
+    onUpdate(await api.setVerificationVerdict(session.id, sc.id, next, comment));
+    onNotify(next === 'pending' ? t.toastVerdictReset : t.toastVerdictSaved, 'info');
   };
 
-  const handleDocStatus = async (id: string, status: 'approved' | 'skipped') => {
-    onUpdate(await api.setDocUpdateStatus(session.id, id, status));
+  const handleToggleDocStatus = async (
+    id: string,
+    current: 'proposed' | 'approved' | 'skipped' | 'applied',
+    target: 'approved' | 'skipped'
+  ) => {
+    const next = current === target ? 'proposed' : target;
+    onUpdate(await api.setDocUpdateStatus(session.id, id, next));
   };
 
   const renderEvidence = (ev: EvidenceItem) => {
@@ -135,6 +156,18 @@ export const VerificationTab: React.FC<VerificationTabProps> = ({ session, t, on
 
   return (
     <div className="content-container">
+      {showTips && (
+        <div className="tip-banner">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Info size={16} color="var(--accent)" style={{ flexShrink: 0 }} />
+            <span>{t.verificationTipBanner}</span>
+          </div>
+          <button className="btn btn-sm" onClick={onToggleTips}>
+            {t.hideTips}
+          </button>
+        </div>
+      )}
+
       {/* Top Strip */}
       <div className="card" style={{ padding: '14px 18px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
@@ -147,13 +180,32 @@ export const VerificationTab: React.FC<VerificationTabProps> = ({ session, t, on
             </span>
           </div>
 
-          <button
-            className={`btn btn-sm ${session.phase === 'done' ? 'btn-success' : 'btn-primary'}`}
-            onClick={async () => onUpdate(await api.completeSession(session.id))}
-          >
-            <CheckCircle2 size={14} />
-            {session.phase === 'done' ? t.pbiClosed : t.closePbi}
-          </button>
+          <div style={{ display: 'flex', gap: 6 }}>
+            {session.phase === 'done' ? (
+              <>
+                <span className="badge badge-green" style={{ padding: '5px 12px', fontSize: 12.5 }}>
+                  <CheckCircle2 size={14} /> {t.pbiClosed}
+                </span>
+                <Tooltip title={t.tips.reopenPbi.title} description={t.tips.reopenPbi.desc}>
+                  <button
+                    className="btn btn-sm"
+                    onClick={async () => onUpdate(await api.reopenSession(session.id))}
+                  >
+                    <RotateCcw size={12} /> {t.reopenPbi}
+                  </button>
+                </Tooltip>
+              </>
+            ) : (
+              <Tooltip title={t.tips.closePbi.title} description={t.tips.closePbi.desc}>
+                <button
+                  className="btn btn-sm btn-primary"
+                  onClick={async () => onUpdate(await api.completeSession(session.id))}
+                >
+                  <CheckCircle2 size={14} /> {t.closePbi}
+                </button>
+              </Tooltip>
+            )}
+          </div>
         </div>
       </div>
 
@@ -183,18 +235,28 @@ export const VerificationTab: React.FC<VerificationTabProps> = ({ session, t, on
               </div>
 
               <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                <button
-                  className={`btn btn-sm ${sc.humanVerdict === 'verified' ? 'btn-success' : ''}`}
-                  onClick={() => handleVerdict(sc.id, 'verified')}
+                <Tooltip
+                  title={t.tips.verdictVerified.title}
+                  description={t.tips.verdictVerified.desc}
                 >
-                  <CheckCircle2 size={13} /> {t.verdictVerified}
-                </button>
-                <button
-                  className={`btn btn-sm ${sc.humanVerdict === 'recheck' ? 'btn-warning' : ''}`}
-                  onClick={() => handleVerdict(sc.id, 'recheck')}
+                  <button
+                    className={`btn btn-sm ${sc.humanVerdict === 'verified' ? 'btn-success' : ''}`}
+                    onClick={() => handleToggleVerdict(sc, 'verified')}
+                  >
+                    <CheckCircle2 size={13} /> {t.verdictVerified}
+                  </button>
+                </Tooltip>
+                <Tooltip
+                  title={t.tips.verdictRecheck.title}
+                  description={t.tips.verdictRecheck.desc}
                 >
-                  <RotateCcw size={13} /> {t.verdictRecheck}
-                </button>
+                  <button
+                    className={`btn btn-sm ${sc.humanVerdict === 'recheck' ? 'btn-warning' : ''}`}
+                    onClick={() => handleToggleVerdict(sc, 'recheck')}
+                  >
+                    <RotateCcw size={13} /> {t.verdictRecheck}
+                  </button>
+                </Tooltip>
               </div>
             </div>
 
@@ -238,7 +300,20 @@ export const VerificationTab: React.FC<VerificationTabProps> = ({ session, t, on
                 value={comments[sc.id] ?? sc.humanComment ?? ''}
                 onChange={(e) => setComments((prev) => ({ ...prev, [sc.id]: e.target.value }))}
               />
-              <button className="btn btn-sm" onClick={() => handleVerdict(sc.id, 'recheck')}>
+              <button
+                className="btn btn-sm"
+                onClick={async () => {
+                  onUpdate(
+                    await api.setVerificationVerdict(
+                      session.id,
+                      sc.id,
+                      'recheck',
+                      comments[sc.id] ?? sc.humanComment ?? ''
+                    )
+                  );
+                  onNotify(t.toastVerdictSaved, 'info');
+                }}
+              >
                 {t.sendRecheck}
               </button>
             </div>
@@ -267,7 +342,7 @@ export const VerificationTab: React.FC<VerificationTabProps> = ({ session, t, on
                   background: 'var(--bg-elevated)',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <a
                     className="code-ref-link"
                     href={buildCursorUri({ path: doc.docPath }, session.workspacePath)}
@@ -276,18 +351,26 @@ export const VerificationTab: React.FC<VerificationTabProps> = ({ session, t, on
                     {doc.section ? ` § ${doc.section}` : ''}
                   </a>
                   <div style={{ display: 'flex', gap: 6 }}>
-                    <button
-                      className={`btn btn-sm ${doc.status === 'approved' || doc.status === 'applied' ? 'btn-success' : ''}`}
-                      onClick={() => handleDocStatus(doc.id, 'approved')}
-                    >
-                      {doc.status === 'applied' ? t.appliedDoc : t.approveDocUpdate}
-                    </button>
-                    <button
-                      className={`btn btn-sm ${doc.status === 'skipped' ? 'btn-warning' : ''}`}
-                      onClick={() => handleDocStatus(doc.id, 'skipped')}
-                    >
-                      {t.skipDoc}
-                    </button>
+                    <Tooltip title={t.tips.approveDoc.title} description={t.tips.approveDoc.desc}>
+                      <button
+                        className={`btn btn-sm ${
+                          doc.status === 'approved' || doc.status === 'applied' ? 'btn-success' : ''
+                        }`}
+                        disabled={doc.status === 'applied'}
+                        onClick={() => handleToggleDocStatus(doc.id, doc.status, 'approved')}
+                      >
+                        {doc.status === 'applied' ? t.appliedDoc : t.approveDocUpdate}
+                      </button>
+                    </Tooltip>
+                    <Tooltip title={t.tips.skipDoc.title} description={t.tips.skipDoc.desc}>
+                      <button
+                        className={`btn btn-sm ${doc.status === 'skipped' ? 'btn-warning' : ''}`}
+                        disabled={doc.status === 'applied'}
+                        onClick={() => handleToggleDocStatus(doc.id, doc.status, 'skipped')}
+                      >
+                        {t.skipDoc}
+                      </button>
+                    </Tooltip>
                   </div>
                 </div>
                 <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 6 }}>

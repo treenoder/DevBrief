@@ -9,9 +9,14 @@
 
 `devbrief-mcp` is a **100% local, zero-LLM-key MCP workbench** controlled by external coding agents (like **Cursor**). Instead of dumping huge diffs and walls of text into a narrow chat sidebar, your agent drives a structured local Web UI across the three stages of every engineering task:
 
-1. **Incremental Context Onboarding (Phase 0)** — 1-screen executive overview, live AS-IS / TO-BE Mermaid diagrams, bite-sized walkthrough steps written like onboarding a beginner (cause → effect), inline clickable glossary terms, **Blast Radius & Invariants**, and Open Questions before writing a single line of code.
-2. **Decision-First Code Review** — Changes grouped by behavioral impact & risk (`contract`, `database`, `business_logic`, `agent_decision`, `new_stack_bridge`) with boilerplate collapsed by default. Includes a **Stack Bridge** callout (e.g., translating C# / EF Core idioms into Python / SQLAlchemy mental models) and `cursor://file/...` deep links.
-3. **Regression Control & Evidence Pack** — Verification matrix covering both new requirements and Blast Radius regression checks, with Before/After browser screenshots, API responses, SQL query results, logs, and living-documentation update proposals.
+1. **Incremental Context Onboarding (Phase 0)** — 1-screen executive map with full-width service tags, zoomable AS-IS / TO-BE Mermaid diagrams, bite-sized walkthrough steps written like onboarding a beginner (cause → effect), inline clickable glossary terms, **Blast Radius & Invariants** (including human-added invariants), and Open Questions before writing a single line of code.
+2. **Decision-First Code Review** — Changes grouped by behavioral impact & risk (`contract`, `database`, `business_logic`, `agent_decision`, `new_stack_bridge`) with boilerplate collapsed and 1-click bulk-approvable. Includes **Stack Bridge** callouts (e.g., translating C# / EF Core idioms into Python / SQLAlchemy mental models), focused diff copy, and `cursor://file/...` deep links.
+3. **Regression Control & Evidence Pack** — Verification matrix covering both new requirements and Blast Radius regression checks, with Before/After browser screenshots (click-to-zoom lightbox), API responses, SQL query results, logs, living-documentation update proposals, and **1-click Markdown export** for Azure DevOps / PR descriptions.
+
+### Polished Human-in-the-Loop UX
+- **Reversible actions & Agent Queue Drawer (`Q`)**: Every question, "Explain simpler" request, review verdict, spec approval, or doc decision stays local and can be **edited, reset, or cancelled anytime** — with instant **Undo toasts** on quick clicks.
+- **Built-in Guide & Mini-Tutorial (`?`)**: 5-step interactive walkthrough, 1-click copyable Cursor prompt cheat sheet, and rich **hover documentation tooltips** on every button and control.
+- **Bilingual Web UI (`EN / RU`, English default)** + Dark/Light themes + Collapsible sidebar (`[`) + Keyboard shortcuts (`1`/`2`/`3`, `Q`, `[`, `?`, `Esc`).
 
 > **Why zero LLM keys?** All intelligence stays inside your existing corporate Cursor / MCP setup (with your own Azure DevOps, DB, and codebase access). `devbrief-mcp` runs purely locally on `127.0.0.1` with local JSON + asset storage (`~/.devbrief/data`).
 
@@ -27,7 +32,7 @@ Cursor Agent (LLM + ADO/DB/Codebase)
         │  SSE live updates
         ▼
   Local Web UI (http://127.0.0.1:4310)
-        │  "Explain simpler", Approve Invariants, Review Verdicts, Recheck Evidence
+        │  Agent Queue (Edit / Undo / Cancel) + Prompt for Cursor
         └──► devbrief_get_human_feedback ──► Cursor Agent
 ```
 
@@ -98,15 +103,15 @@ Opens `http://127.0.0.1:4310/?session=PBI-48210` with sample AS-IS/TO-BE diagram
 1. **Start a task (Phase 0 — Onboarding):**
    > *"Take PBI #12345 from Azure DevOps. Scan the monorepo, read relevant root docs, impacted services in `/repos`, and check the DB schema. Create a `devbrief` session and build an incremental onboarding guide + Blast Radius. Do not edit code yet; send me the UI link."*
 2. **Review & clarify in the browser:**
-   Walk through each step, click highlighted glossary terms, hit **Explain simpler** on anything unclear, answer Open Questions, and approve invariants. Click **Prompt for Cursor** in the header to copy the exact handoff prompt.
+   Walk through each step, click highlighted glossary terms, hit **Explain simpler** on anything unclear (edit or cancel anytime in **Agent Queue**), answer Open Questions, and approve or add invariants. Click **Prompt for Cursor** in the header to copy the exact handoff prompt.
 3. **Decision-First Code Review:**
    > *"Publish a decision-first review in `devbrief` (group by risk, translate unfamiliar C# patterns to Python mental models, collapse boilerplate)."*
 4. **Verification & Regression Pack:**
    > *"Start services locally, verify the feature and Blast Radius regressions, attach screenshots and SQL/API checks to `devbrief`, and propose doc updates."*
+   Click **Export MD** to paste a clean verification report straight into Azure DevOps or your Pull Request.
 
 ---
 
 ## License
 
 MIT
-

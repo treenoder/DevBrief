@@ -744,7 +744,7 @@ export function createDevBriefMcpServer(options: McpServerOptions): McpServer {
         }));
 
       const approvedInvariants = s.blastRadius
-        .filter((b) => b.humanApproved || b.humanNote)
+        .filter((b) => b.humanApproved || b.humanNote || b.addedByHuman)
         .map((b) => ({
           id: b.id,
           service: b.service,
@@ -752,6 +752,7 @@ export function createDevBriefMcpServer(options: McpServerOptions): McpServer {
           invariant: b.invariant,
           humanApproved: b.humanApproved,
           humanNote: b.humanNote,
+          addedByHuman: Boolean(b.addedByHuman),
         }));
 
       const approvedDocUpdates = s.docUpdates.filter((d) => d.status === 'approved');

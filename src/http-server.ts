@@ -251,6 +251,46 @@ export async function startUiServer(
           return;
         }
 
+        if (method === 'POST' && subPath === '/blast-radius/add') {
+          const body = await readJsonBody<{
+            service: string;
+            area: string;
+            riskLevel?: 'critical' | 'high' | 'medium' | 'low';
+            invariant: string;
+            whatCouldBreak?: string;
+          }>(req);
+          if (!body.invariant?.trim()) {
+            sendJson(res, 400, { error: 'Invariant text is required' });
+            return;
+          }
+          const updated = store.updateSession(sessionId, (s) => {
+            s.blastRadius.push({
+              id: `br-human-${crypto.randomBytes(3).toString('hex')}`,
+              service: body.service?.trim() || 'custom',
+              area: body.area?.trim() || 'Human-added constraint',
+              riskLevel: body.riskLevel || 'high',
+              howItCurrentlyWorks: 'Added manually by the developer as a mandatory safeguard.',
+              whatCouldBreak: body.whatCouldBreak?.trim() || 'Could cause regression if overlooked.',
+              invariant: body.invariant.trim(),
+              codeRefs: [],
+              humanApproved: true,
+              addedByHuman: true,
+            });
+          });
+          sendJson(res, 200, updated);
+          return;
+        }
+
+        const brDeleteMatch = subPath.match(/^\/blast-radius\/([^/]+)$/);
+        if (method === 'DELETE' && brDeleteMatch) {
+          const itemId = decodeURIComponent(brDeleteMatch[1]);
+          const updated = store.updateSession(sessionId, (s) => {
+            s.blastRadius = s.blastRadius.filter((b) => b.id !== itemId);
+          });
+          sendJson(res, 200, updated);
+          return;
+        }
+
         if (method === 'POST' && subPath === '/open-questions/answer') {
           const body = await readJsonBody<{ id: string; answer: string }>(req);
           const updated = store.updateSession(sessionId, (s) => {
@@ -258,6 +298,18 @@ export async function startUiServer(
             if (!q) throw new Error('Open question not found');
             q.humanAnswer = body.answer;
             q.answeredAt = new Date().toISOString();
+          });
+          sendJson(res, 200, updated);
+          return;
+        }
+
+        if (method === 'POST' && subPath === '/open-questions/clear') {
+          const body = await readJsonBody<{ id: string }>(req);
+          const updated = store.updateSession(sessionId, (s) => {
+            const q = s.openQuestions.find((item) => item.id === body.id);
+            if (!q) throw new Error('Open question not found');
+            q.humanAnswer = undefined;
+            q.answeredAt = undefined;
           });
           sendJson(res, 200, updated);
           return;
@@ -291,6 +343,29 @@ export async function startUiServer(
           return;
         }
 
+        const fbItemMatch = subPath.match(/^\/feedback\/([^/]+)$/);
+        if (method === 'DELETE' && fbItemMatch) {
+          const fbId = decodeURIComponent(fbItemMatch[1]);
+          const updated = store.updateSession(sessionId, (s) => {
+            s.feedback = s.feedback.filter((f) => f.id !== fbId);
+          });
+          sendJson(res, 200, updated);
+          return;
+        }
+
+        if (method === 'PATCH' && fbItemMatch) {
+          const fbId = decodeURIComponent(fbItemMatch[1]);
+          const body = await readJsonBody<{ message?: string; status?: 'pending' | 'answered' | 'resolved' }>(req);
+          const updated = store.updateSession(sessionId, (s) => {
+            const item = s.feedback.find((f) => f.id === fbId);
+            if (!item) throw new Error('Feedback not found');
+            if (body.message !== undefined && body.message.trim()) item.message = body.message.trim();
+            if (body.status !== undefined) item.status = body.status;
+          });
+          sendJson(res, 200, updated);
+          return;
+        }
+
         if (method === 'POST' && subPath === '/feedback/resolve') {
           const body = await readJsonBody<{ feedbackId: string }>(req);
           const updated = store.updateSession(sessionId, (s) => {
@@ -311,6 +386,15 @@ export async function startUiServer(
           return;
         }
 
+        if (method === 'POST' && subPath === '/unapprove-spec') {
+          const updated = store.updateSession(sessionId, (s) => {
+            s.phase = 'onboarding';
+            s.specApprovedAt = undefined;
+          });
+          sendJson(res, 200, updated);
+          return;
+        }
+
         if (method === 'POST' && subPath === '/review/verdict') {
           const body = await readJsonBody<{
             cardId: string;
@@ -323,6 +407,20 @@ export async function startUiServer(
             card.humanVerdict = body.verdict;
             if (body.comment !== undefined) card.humanComment = body.comment;
             card.updatedAt = new Date().toISOString();
+          });
+          sendJson(res, 200, updated);
+          return;
+        }
+
+        if (method === 'POST' && subPath === '/review/approve-boilerplate') {
+          const now = new Date().toISOString();
+          const updated = store.updateSession(sessionId, (s) => {
+            for (const c of s.reviewCards) {
+              if (c.category === 'boilerplate' && c.humanVerdict === 'pending') {
+                c.humanVerdict = 'approved';
+                c.updatedAt = now;
+              }
+            }
           });
           sendJson(res, 200, updated);
           return;
@@ -372,6 +470,14 @@ export async function startUiServer(
           const updated = store.updateSession(sessionId, (s) => {
             s.phase = 'done';
             s.agentActivity = undefined;
+          });
+          sendJson(res, 200, updated);
+          return;
+        }
+
+        if (method === 'POST' && subPath === '/reopen') {
+          const updated = store.updateSession(sessionId, (s) => {
+            s.phase = 'verification';
           });
           sendJson(res, 200, updated);
           return;

@@ -61,6 +61,7 @@ export interface BlastRadiusItem {
   codeRefs: CodeRef[];
   humanApproved: boolean;
   humanNote?: string;
+  addedByHuman?: boolean;
 }
 
 export interface OpenQuestion {
