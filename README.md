@@ -1,7 +1,8 @@
 # DevBrief (`devbrief-mcp`)
 
 [![npm version](https://img.shields.io/npm/v/devbrief-mcp.svg)](https://www.npmjs.com/package/devbrief-mcp)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![GitHub](https://img.shields.io/badge/GitHub-treenoder%2FDevBrief-181717?logo=github)](https://github.com/treenoder/DevBrief)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/treenoder/DevBrief/blob/main/LICENSE)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D18.18-brightgreen.svg)](https://nodejs.org)
 
 **Stop working blind with AI coding agents.**
