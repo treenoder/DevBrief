@@ -31,6 +31,7 @@ export const App: React.FC = () => {
     return saved === 'ru' ? 'ru' : 'en';
   });
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    if (window.innerWidth <= 980) return true;
     return localStorage.getItem('devbrief-sidebar-collapsed') === '1';
   });
   const [showTips, setShowTips] = useState<boolean>(() => {
@@ -156,6 +157,7 @@ export const App: React.FC = () => {
       if (e.key === 'Escape') {
         setQueueOpen(false);
         setGuideOpen(false);
+        if (window.innerWidth <= 980) setSidebarCollapsed(true);
         return;
       }
       if (isTyping || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -203,6 +205,7 @@ export const App: React.FC = () => {
           if (activeId) loadActiveSession(activeId);
         }}
         onDelete={handleDelete}
+        onCloseMobile={() => setSidebarCollapsed(true)}
       />
 
       <main className="main-area">

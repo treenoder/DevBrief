@@ -1136,12 +1136,36 @@ button:disabled {
   gap: 14px;
 }
 
+.sidebar-backdrop {
+  display: none;
+}
+
+.sidebar-mobile-close {
+  display: none;
+}
+
 @media (max-width: 980px) {
   .app-shell {
     grid-template-columns: 1fr;
   }
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.58);
+    z-index: 1100;
+  }
   .sidebar {
-    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(300px, 86vw);
+    z-index: 1101;
+    box-shadow: var(--shadow-lg);
+  }
+  .sidebar-mobile-close {
+    display: inline-flex;
   }
   .grid-2 {
     grid-template-columns: 1fr;
