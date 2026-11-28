@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Globe, HelpCircle, Moon, Sun } from 'lucide-react';
-import { api } from './api';
+import { api, type DevBriefConfig } from './api';
 import { getTranslations, type Lang } from './i18n';
 import type { DevBriefSession, SessionSummary } from './types';
 import { Sidebar } from './components/Sidebar';
@@ -37,6 +37,7 @@ export const App: React.FC = () => {
     return localStorage.getItem('devbrief-hide-tips') !== '1';
   });
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
+  const [config, setConfig] = useState<DevBriefConfig>({});
   const [dataDir, setDataDir] = useState<string>('');
   const [activeId, setActiveId] = useState<string | null>(() => readUrlParams().session || null);
   const [activeTab, setActiveTab] = useState<ActiveTab>(() => readUrlParams().tab || 'onboarding');
@@ -90,9 +91,10 @@ export const App: React.FC = () => {
 
   const loadList = useCallback(async () => {
     try {
-      const data = await api.listSessions();
+      const [data, cfg] = await Promise.all([api.listSessions(), api.getConfig()]);
       setSessions(data.sessions);
       setDataDir(data.dataDir);
+      setConfig(cfg);
       setActiveId((prev) => {
         if (prev && data.sessions.some((s) => s.id === prev)) return prev;
         return data.sessions[0]?.id ?? null;
@@ -208,6 +210,7 @@ export const App: React.FC = () => {
           <>
             <Header
               session={session}
+              config={config}
               activeTab={activeTab}
               theme={theme}
               lang={lang}
@@ -219,6 +222,8 @@ export const App: React.FC = () => {
               onToggleSidebar={() => setSidebarCollapsed((v) => !v)}
               onOpenQueue={() => setQueueOpen(true)}
               onOpenGuide={() => setGuideOpen(true)}
+              onUpdateSession={handleSessionUpdate}
+              onUpdateConfig={setConfig}
               onNotify={(msg, tone) => notify(msg, tone)}
             />
             <div className="content-scroll">

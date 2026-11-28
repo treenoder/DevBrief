@@ -5,6 +5,28 @@ import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import type { DevBriefSession, SessionSummary } from './types.js';
 
+export interface DevBriefConfig {
+  workItemUrlTemplate?: string;
+  workItemLabel?: string;
+}
+
+export function resolveWorkItemUrl(
+  pbiId: string | undefined,
+  explicitUrl: string | undefined,
+  config: DevBriefConfig
+): string | undefined {
+  if (explicitUrl?.trim()) return explicitUrl.trim();
+  const template =
+    config.workItemUrlTemplate?.trim() || process.env.DEVBRIEF_WORKITEM_URL_TEMPLATE?.trim();
+  if (!template || !pbiId?.trim()) return undefined;
+  const rawId = pbiId.trim();
+  const numericMatch = rawId.match(/\d+/);
+  const num = numericMatch ? numericMatch[0] : rawId;
+  return template
+    .replace(/\{id\}/gi, encodeURIComponent(rawId))
+    .replace(/\{num\}/gi, encodeURIComponent(num));
+}
+
 export function resolveDataDir(explicitDir?: string): string {
   if (explicitDir) return path.resolve(explicitDir);
   if (process.env.DEVBRIEF_DATA_DIR) return path.resolve(process.env.DEVBRIEF_DATA_DIR);
@@ -181,5 +203,42 @@ export class SessionStore extends EventEmitter {
     const full = path.join(this.assetsDir(sessionId), safeName);
     if (!fs.existsSync(full)) return null;
     return full;
+  }
+
+  public configFile(): string {
+    return path.join(this.dataDir, 'config.json');
+  }
+
+  public getConfig(): DevBriefConfig {
+    const file = this.configFile();
+    let saved: DevBriefConfig = {};
+    if (fs.existsSync(file)) {
+      try {
+        saved = JSON.parse(fs.readFileSync(file, 'utf8')) as DevBriefConfig;
+      } catch {
+        saved = {};
+      }
+    }
+    return {
+      workItemUrlTemplate:
+        saved.workItemUrlTemplate ?? process.env.DEVBRIEF_WORKITEM_URL_TEMPLATE ?? '',
+      workItemLabel: saved.workItemLabel ?? '',
+    };
+  }
+
+  public saveConfig(patch: Partial<DevBriefConfig>): DevBriefConfig {
+    const current = this.getConfig();
+    const next: DevBriefConfig = {
+      workItemUrlTemplate:
+        patch.workItemUrlTemplate !== undefined
+          ? patch.workItemUrlTemplate.trim()
+          : current.workItemUrlTemplate,
+      workItemLabel:
+        patch.workItemLabel !== undefined ? patch.workItemLabel.trim() : current.workItemLabel,
+    };
+    fs.mkdirSync(this.dataDir, { recursive: true });
+    fs.writeFileSync(this.configFile(), JSON.stringify(next, null, 2) + '\n', 'utf8');
+    this.emit('change', { configUpdated: true });
+    return next;
   }
 }

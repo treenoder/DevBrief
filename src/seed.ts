@@ -1,4 +1,4 @@
-import { SessionStore } from './store.js';
+import { SessionStore, resolveWorkItemUrl } from './store.js';
 import type { DevBriefSession } from './types.js';
 
 const DEMO_BEFORE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="840" height="440" viewBox="0 0 840 440">
@@ -41,7 +41,7 @@ export function seedDemoSession(store: SessionStore, workspacePath?: string): De
     id: sessionId,
     title: 'Support Partial Credit Memos across Python Billing and new C# Settlement API',
     pbiId: 'PBI-48210',
-    pbiUrl: 'https://dev.azure.com/org/project/_workitems/edit/48210',
+    pbiUrl: resolveWorkItemUrl('PBI-48210', undefined, store.getConfig()),
     workspacePath: workspacePath || process.cwd(),
     phase: 'review',
     createdAt: now,

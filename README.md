@@ -79,6 +79,7 @@ Opens `http://127.0.0.1:4310/?session=PBI-48210` with sample AS-IS/TO-BE diagram
 **Environment variables:**
 - `DEVBRIEF_PORT` — Local UI port (default: `4310`)
 - `DEVBRIEF_DATA_DIR` — Custom storage directory (default: `~/.devbrief/data`)
+- `DEVBRIEF_WORKITEM_URL_TEMPLATE` — Optional URL template for your company's Azure DevOps / Jira / tracker domain (supports `{num}` and `{id}`, e.g. `https://devops.mycompany.com/Collection/Project/_workitems/edit/{num}`). Can also be edited directly in the Web UI.
 
 ---
 

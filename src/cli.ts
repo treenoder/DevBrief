@@ -85,8 +85,9 @@ Usage:
       Show storage path, UI server status, and active sessions.
 
 Environment variables:
-  DEVBRIEF_PORT      Local UI port (default: 4310)
-  DEVBRIEF_DATA_DIR  Custom session storage directory (default: ~/.devbrief/data)
+  DEVBRIEF_PORT                  Local UI port (default: 4310)
+  DEVBRIEF_DATA_DIR              Custom session storage directory (default: ~/.devbrief/data)
+  DEVBRIEF_WORKITEM_URL_TEMPLATE Optional custom DevOps/Jira URL template (e.g. https://devops.corp.com/Org/Proj/_workitems/edit/{num})
 `);
 }
 

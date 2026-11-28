@@ -9,21 +9,30 @@ import {
   Globe,
   HelpCircle,
   Inbox,
+  Link2,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
   ShieldCheck,
   Sun,
+  X,
 } from 'lucide-react';
 import type { DevBriefSession, SessionPhase } from '../types';
 import { buildLocalizedCursorPrompt, type Lang, type Translations } from '../i18n';
-import { buildMarkdownReport } from '../api';
+import {
+  api,
+  buildMarkdownReport,
+  detectTrackerLabel,
+  resolveClientWorkItemUrl,
+  type DevBriefConfig,
+} from '../api';
 import { Tooltip } from './Tooltip';
 
 export type ActiveTab = 'onboarding' | 'review' | 'verification';
 
 interface HeaderProps {
   session: DevBriefSession;
+  config: DevBriefConfig;
   activeTab: ActiveTab;
   theme: 'dark' | 'light';
   lang: Lang;
@@ -35,6 +44,8 @@ interface HeaderProps {
   onToggleSidebar: () => void;
   onOpenQueue: () => void;
   onOpenGuide: () => void;
+  onUpdateSession: (session: DevBriefSession) => void;
+  onUpdateConfig: (config: DevBriefConfig) => void;
   onNotify: (msg: string, tone?: 'info' | 'success' | 'warning') => void;
 }
 
@@ -49,6 +60,7 @@ const PHASE_STEPS: SessionPhase[] = [
 
 export const Header: React.FC<HeaderProps> = ({
   session,
+  config,
   activeTab,
   theme,
   lang,
@@ -60,10 +72,47 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleSidebar,
   onOpenQueue,
   onOpenGuide,
+  onUpdateSession,
+  onUpdateConfig,
   onNotify,
 }) => {
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [copiedReport, setCopiedReport] = useState(false);
+  const [trackerModalOpen, setTrackerModalOpen] = useState(false);
+  const [tplInput, setTplInput] = useState(config.workItemUrlTemplate || '');
+  const [labelInput, setLabelInput] = useState(config.workItemLabel || '');
+  const [directUrlInput, setDirectUrlInput] = useState(session.pbiUrl || '');
+
+  const effectiveWorkItemUrl = resolveClientWorkItemUrl(session, config);
+  const trackerLabel = effectiveWorkItemUrl
+    ? detectTrackerLabel(effectiveWorkItemUrl, config.workItemLabel)
+    : undefined;
+
+  const openTrackerSettings = () => {
+    setTplInput(config.workItemUrlTemplate || '');
+    setLabelInput(config.workItemLabel || '');
+    setDirectUrlInput(session.pbiUrl || '');
+    setTrackerModalOpen(true);
+  };
+
+  const handleSaveTrackerSettings = async () => {
+    const savedCfg = await api.saveConfig({
+      workItemUrlTemplate: tplInput.trim(),
+      workItemLabel: labelInput.trim(),
+    });
+    onUpdateConfig(savedCfg);
+    if (directUrlInput.trim() !== (session.pbiUrl || '')) {
+      const updated = await api.updateSessionMeta(session.id, {
+        pbiUrl: directUrlInput.trim() || null,
+      });
+      onUpdateSession(updated);
+    }
+    setTrackerModalOpen(false);
+    onNotify(
+      lang === 'ru' ? 'Настройки ссылки трекера сохранены.' : 'Work item URL settings saved.',
+      'success'
+    );
+  };
 
   const pendingQuestions = session.feedback.filter((f) => f.status === 'pending').length;
   const reviewPending = session.reviewCards.filter((c) => c.humanVerdict === 'pending').length;
@@ -92,7 +141,7 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   const handleExportMarkdown = async () => {
-    const md = buildMarkdownReport(session);
+    const md = buildMarkdownReport(session, config);
     try {
       await navigator.clipboard.writeText(md);
       setCopiedReport(true);
@@ -123,16 +172,54 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="header-badges">
             <span className="badge badge-accent">{session.pbiId || session.id}</span>
 
-            {session.pbiUrl && (
-              <a
-                href={session.pbiUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="badge badge-neutral"
-                style={{ color: 'var(--accent)' }}
+            {effectiveWorkItemUrl ? (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <a
+                  href={effectiveWorkItemUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="badge badge-neutral"
+                  style={{ color: 'var(--accent)' }}
+                  title={effectiveWorkItemUrl}
+                >
+                  {trackerLabel} <ExternalLink size={11} />
+                </a>
+                <Tooltip
+                  title={lang === 'ru' ? 'Настроить домен трекера' : 'Configure Tracker Domain'}
+                  description={
+                    lang === 'ru'
+                      ? 'Задай свой корпоративный домен/шаблон URL для DevOps/Jira (с {id} или {num}) или прямую ссылку на эту задачу.'
+                      : 'Configure your company DevOps/Jira domain template (using {id} or {num}) or override the URL for this session.'
+                  }
+                >
+                  <button
+                    className="btn btn-sm"
+                    style={{ padding: '2px 6px' }}
+                    onClick={openTrackerSettings}
+                    aria-label="Configure tracker URL"
+                  >
+                    <Link2 size={11} />
+                  </button>
+                </Tooltip>
+              </span>
+            ) : (
+              <Tooltip
+                title={lang === 'ru' ? 'Привязать домен DevOps / трекера' : 'Link DevOps / Tracker URL'}
+                description={
+                  lang === 'ru'
+                    ? 'Укажи шаблон корпоративного домена (например https://devops.mycompany.com/Org/Proj/_workitems/edit/{num}) один раз — ссылки появятся для всех PBI автоматически.'
+                    : 'Set your company DevOps/Jira URL template once (e.g. https://devops.company.com/Org/Proj/_workitems/edit/{num}) to auto-link all sessions.'
+                }
               >
-                Azure DevOps <ExternalLink size={11} />
-              </a>
+                <button
+                  className="badge badge-neutral"
+                  style={{ cursor: 'pointer', color: 'var(--text-muted)' }}
+                  onClick={openTrackerSettings}
+                >
+                  <Link2 size={11} />
+                  {lang === 'ru' ? 'Настроить ссылку DevOps / трекера' : 'Set DevOps / Tracker URL'}
+                </button>
+              </Tooltip>
             )}
 
             {/* Compact Phase Stepper */}
@@ -289,6 +376,109 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         </Tooltip>
       </nav>
+
+      {trackerModalOpen && (
+        <div className="modal-backdrop" onClick={() => setTrackerModalOpen(false)}>
+          <div
+            className="guide-modal"
+            style={{ width: 'min(580px, 94vw)' }}
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="guide-header">
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Link2 size={17} color="var(--accent)" />
+                  <h2 style={{ margin: 0, fontSize: 16 }}>
+                    {lang === 'ru'
+                      ? 'Ссылка на задачу (свой домен DevOps / Jira)'
+                      : 'Work Item Link (Custom DevOps / Tracker Domain)'}
+                  </h2>
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 3 }}>
+                  {lang === 'ru'
+                    ? 'Шаблон сохраняется локально в ~/.devbrief/data/config.json и работает для всех PBI.'
+                    : 'Template is saved locally in ~/.devbrief/data/config.json and applies to all sessions.'}
+                </div>
+              </div>
+              <button className="btn btn-sm" onClick={() => setTrackerModalOpen(false)}>
+                <X size={14} />
+              </button>
+            </div>
+
+            <div className="guide-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
+                  {lang === 'ru'
+                    ? 'Глобальный шаблон URL (поддерживает {num} — только цифры и {id} — полный ID)'
+                    : 'Global URL template (supports {num} for digits only and {id} for full ticket ID)'}
+                </label>
+                <input
+                  className="input"
+                  placeholder="https://devops.mycompany.com/Collection/Project/_workitems/edit/{num}"
+                  value={tplInput}
+                  onChange={(e) => setTplInput(e.target.value)}
+                />
+                <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 5 }}>
+                  {lang === 'ru'
+                    ? 'Примеры: https://tfs.corp.local/Default/App/_workitems/edit/{num}  •  https://jira.corp.com/browse/{id}'
+                    : 'Examples: https://tfs.corp.local/Default/App/_workitems/edit/{num}  •  https://jira.corp.com/browse/{id}'}
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
+                  {lang === 'ru'
+                    ? 'Название кнопки (опционально, по умолчанию берётся из домена)'
+                    : 'Custom badge label (optional — defaults to detected domain/tracker)'}
+                </label>
+                <input
+                  className="input"
+                  placeholder={lang === 'ru' ? 'Например: Corp DevOps или Jira' : 'e.g. Corp DevOps or Jira'}
+                  value={labelInput}
+                  onChange={(e) => setLabelInput(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
+                  {lang === 'ru'
+                    ? `Прямая ссылка только для этой сессии (${session.pbiId || session.id}, опционально)`
+                    : `Direct URL override for this session only (${session.pbiId || session.id}, optional)`}
+                </label>
+                <input
+                  className="input"
+                  placeholder="https://..."
+                  value={directUrlInput}
+                  onChange={(e) => setDirectUrlInput(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="guide-footer">
+              <button
+                className="btn btn-sm"
+                onClick={() => {
+                  setTplInput('');
+                  setLabelInput('');
+                  setDirectUrlInput('');
+                }}
+              >
+                {t.reset}
+              </button>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button className="btn btn-sm" onClick={() => setTrackerModalOpen(false)}>
+                  {t.cancel}
+                </button>
+                <button className="btn btn-sm btn-primary" onClick={handleSaveTrackerSettings}>
+                  {t.save}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </header>
   );
 };

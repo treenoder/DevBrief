@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
-import { SessionStore, sanitizeId } from './store.js';
+import { SessionStore, sanitizeId, resolveWorkItemUrl } from './store.js';
 import { scanMonorepoWorkspace, getWorkspaceGitDiffSummary } from './workspace.js';
 import type {
   DevBriefSession,
@@ -102,8 +102,13 @@ export function createDevBriefMcpServer(options: McpServerOptions): McpServer {
     {
       sessionId: z.string().optional().describe('Optional stable ID such as PBI-12345'),
       title: z.string().describe('Short clear title of the PBI or feature'),
-      pbiId: z.string().optional().describe('Azure DevOps PBI / Ticket ID (e.g. PBI-12345)'),
-      pbiUrl: z.string().optional().describe('Direct URL to Azure DevOps work item'),
+      pbiId: z.string().optional().describe('Work item / ticket ID (e.g. PBI-12345, PROJ-42)'),
+      pbiUrl: z
+        .string()
+        .optional()
+        .describe(
+          'Optional direct URL to the work item on any domain/subdomain (custom Azure DevOps Server, dev.azure.com, Jira, GitHub, etc.). If omitted, auto-generated from the user workItemUrlTemplate config when available.'
+        ),
       workspacePath: z.string().optional().describe('Absolute path to monorepo root (used for Cursor deep links)'),
       phase: phaseSchema.optional().default('onboarding'),
       agentActivity: z.string().optional().describe('Current live status shown in the UI banner'),
@@ -112,13 +117,19 @@ export function createDevBriefMcpServer(options: McpServerOptions): McpServer {
       const id = sanitizeId(args.sessionId || args.pbiId || args.title);
       const existing = store.getSession(id);
       const now = new Date().toISOString();
+      const effectivePbiId = args.pbiId ?? existing?.pbiId;
+      const resolvedUrl = resolveWorkItemUrl(
+        effectivePbiId,
+        args.pbiUrl ?? existing?.pbiUrl,
+        store.getConfig()
+      );
 
       const session: DevBriefSession = existing
         ? {
             ...existing,
             title: args.title,
-            pbiId: args.pbiId ?? existing.pbiId,
-            pbiUrl: args.pbiUrl ?? existing.pbiUrl,
+            pbiId: effectivePbiId,
+            pbiUrl: resolvedUrl,
             workspacePath: args.workspacePath ?? existing.workspacePath,
             phase: args.phase ?? existing.phase,
             agentActivity: args.agentActivity ?? existing.agentActivity,
@@ -126,8 +137,8 @@ export function createDevBriefMcpServer(options: McpServerOptions): McpServer {
         : {
             id,
             title: args.title,
-            pbiId: args.pbiId,
-            pbiUrl: args.pbiUrl,
+            pbiId: effectivePbiId,
+            pbiUrl: resolvedUrl,
             workspacePath: args.workspacePath,
             phase: args.phase ?? 'onboarding',
             agentActivity: args.agentActivity,

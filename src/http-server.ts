@@ -168,6 +168,22 @@ export async function startUiServer(
         return;
       }
 
+      // Global DevBrief config (e.g. custom corporate DevOps/Jira URL template)
+      if (method === 'GET' && pathname === '/api/config') {
+        sendJson(res, 200, store.getConfig());
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/config') {
+        const body = await readJsonBody<{
+          workItemUrlTemplate?: string;
+          workItemLabel?: string;
+        }>(req);
+        const saved = store.saveConfig(body);
+        sendJson(res, 200, saved);
+        return;
+      }
+
       // List sessions
       if (method === 'GET' && pathname === '/api/sessions') {
         sendJson(res, 200, {
@@ -216,6 +232,28 @@ export async function startUiServer(
             'Cache-Control': 'public, max-age=3600',
           });
           fs.createReadStream(assetPath).pipe(res);
+          return;
+        }
+
+        // PATCH session metadata (e.g., custom work item URL / ID)
+        if (method === 'PATCH' && subPath === '/meta') {
+          const body = await readJsonBody<{
+            pbiUrl?: string | null;
+            pbiId?: string;
+            title?: string;
+          }>(req);
+          const updated = store.updateSession(sessionId, (s) => {
+            if (body.pbiUrl !== undefined) {
+              s.pbiUrl = body.pbiUrl?.trim() || undefined;
+            }
+            if (body.pbiId !== undefined && body.pbiId.trim()) {
+              s.pbiId = body.pbiId.trim();
+            }
+            if (body.title !== undefined && body.title.trim()) {
+              s.title = body.title.trim();
+            }
+          });
+          sendJson(res, 200, updated);
           return;
         }
 

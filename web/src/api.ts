@@ -22,10 +22,32 @@ async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+export interface DevBriefConfig {
+  workItemUrlTemplate?: string;
+  workItemLabel?: string;
+}
+
 export const api = {
+  getConfig: () => jsonFetch<DevBriefConfig>('/api/config'),
+
+  saveConfig: (payload: DevBriefConfig) =>
+    jsonFetch<DevBriefConfig>('/api/config', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
   listSessions: () => jsonFetch<{ dataDir: string; sessions: SessionSummary[] }>('/api/sessions'),
 
   getSession: (id: string) => jsonFetch<DevBriefSession>(`/api/sessions/${encodeURIComponent(id)}`),
+
+  updateSessionMeta: (
+    sessionId: string,
+    payload: { pbiUrl?: string | null; pbiId?: string; title?: string }
+  ) =>
+    jsonFetch<DevBriefSession>(`/api/sessions/${encodeURIComponent(sessionId)}/meta`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
 
   deleteSession: (id: string) =>
     jsonFetch<{ ok: boolean }>(`/api/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' }),
@@ -216,10 +238,47 @@ export function buildCursorUri(ref: CodeRef, workspacePath?: string): string {
   return `cursor://file${encodeURI(normalized)}${lineSuffix}`;
 }
 
-export function buildMarkdownReport(session: DevBriefSession): string {
+export function resolveClientWorkItemUrl(
+  session: DevBriefSession,
+  config?: DevBriefConfig
+): string | undefined {
+  if (session.pbiUrl?.trim()) return session.pbiUrl.trim();
+  const tpl = config?.workItemUrlTemplate?.trim();
+  const rawId = session.pbiId?.trim();
+  if (!tpl || !rawId) return undefined;
+  const numMatch = rawId.match(/\d+/);
+  const num = numMatch ? numMatch[0] : rawId;
+  return tpl
+    .replace(/\{id\}/gi, encodeURIComponent(rawId))
+    .replace(/\{num\}/gi, encodeURIComponent(num));
+}
+
+export function detectTrackerLabel(url: string, customLabel?: string): string {
+  if (customLabel?.trim()) return customLabel.trim();
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase();
+    const full = url.toLowerCase();
+    if (host.includes('dev.azure.com') || host.includes('visualstudio.com') || full.includes('_workitems')) {
+      return host.includes('dev.azure.com') ? 'Azure DevOps' : `DevOps (${parsed.hostname})`;
+    }
+    if (host.includes('jira') || parsed.pathname.toLowerCase().includes('/browse/')) {
+      return 'Jira';
+    }
+    if (host.includes('github.com')) return 'GitHub';
+    if (host.includes('gitlab')) return 'GitLab';
+    if (host.includes('linear.app')) return 'Linear';
+    return parsed.hostname;
+  } catch {
+    return 'Work Item';
+  }
+}
+
+export function buildMarkdownReport(session: DevBriefSession, config?: DevBriefConfig): string {
   const lines: string[] = [];
   lines.push(`# ${session.pbiId ? `${session.pbiId}: ` : ''}${session.title}`);
-  if (session.pbiUrl) lines.push(`Work Item: ${session.pbiUrl}`);
+  const workItemUrl = resolveClientWorkItemUrl(session, config);
+  if (workItemUrl) lines.push(`Work Item: ${workItemUrl}`);
   lines.push(`Status: \`${session.phase}\``);
   lines.push('');
 
