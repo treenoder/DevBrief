@@ -4,7 +4,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { SessionStore } from './store.js';
-import type { FeedbackKind, FeedbackTargetType } from './types.js';
+import { computeGitDiffCoverage, getRealFileGitDiff } from './workspace.js';
+import { generateStandaloneHtmlReport } from './html-export.js';
+import type { FeedbackKind, FeedbackTargetType, HealthCheckResult } from './types.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -184,6 +186,147 @@ export async function startUiServer(
         return;
       }
 
+      // Persistent Workspace Knowledge: Service Cards & Cross-Session Glossary
+      if (method === 'GET' && pathname === '/api/knowledge/services') {
+        sendJson(res, 200, { services: store.listServiceCards() });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/knowledge/services') {
+        const body = await readJsonBody<{
+          id?: string;
+          name: string;
+          repoPath: string;
+          stacks?: string[];
+          purpose?: string;
+          keyFlows?: string[];
+          databasesAndTables?: string[];
+          dependsOn?: string[];
+          usedBy?: string[];
+          gotchas?: string[];
+          localRunCommand?: string;
+          healthUrl?: string;
+          ownerTeam?: string;
+          linkSessionId?: string;
+        }>(req);
+        const card = store.upsertServiceCard({
+          id: body.id,
+          name: body.name || body.id || 'service',
+          repoPath: body.repoPath || `repos/${body.name || 'service'}`,
+          stacks: body.stacks || [],
+          purpose: body.purpose || '',
+          keyFlows: body.keyFlows || [],
+          databasesAndTables: body.databasesAndTables || [],
+          dependsOn: body.dependsOn || [],
+          usedBy: body.usedBy || [],
+          gotchas: body.gotchas || [],
+          localRunCommand: body.localRunCommand,
+          healthUrl: body.healthUrl,
+          ownerTeam: body.ownerTeam,
+          linkSessionId: body.linkSessionId,
+        });
+        sendJson(res, 200, { service: card, services: store.listServiceCards() });
+        return;
+      }
+
+      const svcDeleteMatch = pathname.match(/^\/api\/knowledge\/services\/([^/]+)$/);
+      if (method === 'DELETE' && svcDeleteMatch) {
+        const ok = store.deleteServiceCard(decodeURIComponent(svcDeleteMatch[1]));
+        sendJson(res, ok ? 200 : 404, { ok, services: store.listServiceCards() });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/knowledge/glossary') {
+        sendJson(res, 200, { glossary: store.listWorkspaceGlossary() });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/knowledge/glossary/toggle-known') {
+        const body = await readJsonBody<{
+          term: string;
+          known: boolean;
+          shortDef?: string;
+          beginnerExplanation?: string;
+          analogy?: string;
+          whereUsed?: string;
+        }>(req);
+        if (!body.term?.trim()) {
+          sendJson(res, 400, { error: 'term is required' });
+          return;
+        }
+        const glossary = store.setGlossaryTermKnown(body.term, Boolean(body.known), {
+          term: body.term.trim(),
+          shortDef: body.shortDef || '',
+          beginnerExplanation: body.beginnerExplanation || '',
+          analogy: body.analogy,
+          whereUsed: body.whereUsed,
+        });
+        sendJson(res, 200, { glossary });
+        return;
+      }
+
+      const glossDeleteMatch = pathname.match(/^\/api\/knowledge\/glossary\/([^/]+)$/);
+      if (method === 'DELETE' && glossDeleteMatch) {
+        const ok = store.deleteWorkspaceGlossaryTerm(decodeURIComponent(glossDeleteMatch[1]));
+        sendJson(res, ok ? 200 : 404, { ok, glossary: store.listWorkspaceGlossary() });
+        return;
+      }
+
+      // Local Loopback-Only Services Health Check (strictly localhost/127.0.0.1/::1)
+      if (method === 'POST' && pathname === '/api/health-check') {
+        const body = await readJsonBody<{
+          targets: { id: string; name: string; url: string }[];
+        }>(req);
+        const targets = Array.isArray(body.targets) ? body.targets.slice(0, 20) : [];
+
+        const checkOne = async (t: { id: string; name: string; url: string }): Promise<HealthCheckResult> => {
+          const started = Date.now();
+          try {
+            const parsed = new URL(t.url);
+            const host = parsed.hostname.toLowerCase();
+            if (host !== 'localhost' && host !== '127.0.0.1' && host !== '::1' && host !== '[::1]') {
+              return {
+                id: t.id,
+                name: t.name,
+                url: t.url,
+                ok: false,
+                error: 'Only local loopback URLs (localhost / 127.0.0.1) are allowed',
+              };
+            }
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 2500);
+            try {
+              const resp = await fetch(t.url, { method: 'GET', signal: ctrl.signal });
+              clearTimeout(timer);
+              return {
+                id: t.id,
+                name: t.name,
+                url: t.url,
+                ok: resp.status >= 200 && resp.status < 400,
+                statusCode: resp.status,
+                latencyMs: Date.now() - started,
+              };
+            } catch (err) {
+              clearTimeout(timer);
+              return {
+                id: t.id,
+                name: t.name,
+                url: t.url,
+                ok: false,
+                latencyMs: Date.now() - started,
+                error: err instanceof Error ? err.message : String(err),
+              };
+            }
+          } catch {
+            return { id: t.id, name: t.name, url: t.url, ok: false, error: 'Invalid URL' };
+          }
+        };
+
+        const results = await Promise.all(targets.map(checkOne));
+        sendJson(res, 200, { results });
+        return;
+      }
+
       // List sessions
       if (method === 'GET' && pathname === '/api/sessions') {
         sendJson(res, 200, {
@@ -232,6 +375,66 @@ export async function startUiServer(
             'Cache-Control': 'public, max-age=3600',
           });
           fs.createReadStream(assetPath).pipe(res);
+          return;
+        }
+
+        // GET Diff Coverage Auditor report (real git diff vs agent review cards)
+        if (method === 'GET' && subPath === '/diff-coverage') {
+          const session = store.getSession(sessionId);
+          if (!session) {
+            sendJson(res, 404, { error: 'Session not found' });
+            return;
+          }
+          const report = computeGitDiffCoverage(session.workspacePath, session.reviewCards);
+          sendJson(res, 200, report);
+          return;
+        }
+
+        // GET real git diff for a specific file inside session.workspacePath
+        if (method === 'GET' && subPath === '/git-file-diff') {
+          const session = store.getSession(sessionId);
+          if (!session || !session.workspacePath) {
+            sendJson(res, 404, { error: 'Session or workspacePath not found' });
+            return;
+          }
+          const relPath = urlObj.searchParams.get('path') || '';
+          if (!relPath) {
+            sendJson(res, 400, { error: 'path query param is required' });
+            return;
+          }
+          const diffData = getRealFileGitDiff(session.workspacePath, relPath);
+          sendJson(res, 200, diffData);
+          return;
+        }
+
+        // GET self-contained HTML Evidence Pack export (with base64-embedded screenshots!)
+        if (method === 'GET' && subPath === '/export/html') {
+          const session = store.getSession(sessionId);
+          if (!session) {
+            sendJson(res, 404, { error: 'Session not found' });
+            return;
+          }
+          const html = generateStandaloneHtmlReport(session, store, store.getConfig());
+          const filename = `${session.pbiId || session.id}-evidence-pack.html`.replace(
+            /[^a-zA-Z0-9._-]+/g,
+            '-'
+          );
+          res.writeHead(200, {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Content-Disposition': `attachment; filename="${filename}"`,
+            'Cache-Control': 'no-store',
+          });
+          res.end(html);
+          return;
+        }
+
+        // PATCH developer personal scratchpad notes
+        if (method === 'PATCH' && subPath === '/notes') {
+          const body = await readJsonBody<{ notes: string }>(req);
+          const updated = store.updateSession(sessionId, (s) => {
+            s.humanNotes = body.notes ?? '';
+          });
+          sendJson(res, 200, updated);
           return;
         }
 

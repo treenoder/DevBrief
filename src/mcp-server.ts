@@ -3,7 +3,11 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
 import { SessionStore, sanitizeId, resolveWorkItemUrl } from './store.js';
-import { scanMonorepoWorkspace, getWorkspaceGitDiffSummary } from './workspace.js';
+import {
+  scanMonorepoWorkspace,
+  getWorkspaceGitDiffSummary,
+  computeGitDiffCoverage,
+} from './workspace.js';
 import type {
   DevBriefSession,
   BlastRadiusItem,
@@ -154,6 +158,11 @@ export function createDevBriefMcpServer(options: McpServerOptions): McpServer {
             feedback: [],
           };
 
+      store.appendActivity(
+        session,
+        'agent',
+        existing ? `Updated session metadata (${session.phase})` : `Created session "${session.title}"`
+      );
       store.saveSession(session);
       notify(session.id);
 
@@ -262,6 +271,7 @@ export function createDevBriefMcpServer(options: McpServerOptions): McpServer {
           toBeMermaid: args.toBeMermaid,
           updatedAt: new Date().toISOString(),
         };
+        store.appendActivity(s, 'agent', 'Published 1-screen overview & AS-IS/TO-BE diagrams');
       });
       notify(updated.id);
       return okJson({
@@ -347,6 +357,8 @@ export function createDevBriefMcpServer(options: McpServerOptions): McpServer {
         }
         s.glossary = Array.from(map.values()).sort((a, b) => a.term.localeCompare(b.term));
       });
+      // Sync into persistent cross-session workspace glossary (preserving knownByHuman flags)
+      store.syncGlossaryTerms(terms);
       notify(updated.id);
       return okJson({ ok: true, sessionId: updated.id, termCount: updated.glossary.length });
     }
@@ -510,6 +522,7 @@ export function createDevBriefMcpServer(options: McpServerOptions): McpServer {
           }
           s.reviewCards = Array.from(prevMap.values());
         }
+        store.appendActivity(s, 'agent', `Published ${cards.length} behavioral review card(s)`);
       });
       notify(updated.id);
       return okJson({
@@ -667,6 +680,7 @@ export function createDevBriefMcpServer(options: McpServerOptions): McpServer {
         if (args.updateScenarioStatus) scenario.status = args.updateScenarioStatus;
         if (args.actualOutcome) scenario.actualOutcome = args.actualOutcome;
         scenario.updatedAt = new Date().toISOString();
+        store.appendActivity(s, 'agent', `Attached ${args.kind} evidence: "${args.title}"`);
       });
 
       notify(updated.id);
@@ -808,9 +822,78 @@ export function createDevBriefMcpServer(options: McpServerOptions): McpServer {
         item.agentReply = reply;
         item.status = markStatus;
         item.repliedAt = new Date().toISOString();
+        store.appendActivity(s, 'agent', `Replied to question: "${item.message.slice(0, 60)}"`);
       });
       notify(updated.id);
       return okJson({ ok: true, sessionId: updated.id, feedbackId, status: markStatus });
+    }
+  );
+
+  // =========================================================================
+  // 5b. PERSISTENT WORKSPACE KNOWLEDGE & DIFF COVERAGE AUDIT
+  // =========================================================================
+
+  server.tool(
+    'devbrief_get_workspace_knowledge',
+    'Read persistent knowledge across PBIs: all saved Service Cards (architecture, DB tables, gotchas, local run commands) and Workspace Glossary split into knownByHuman (skip re-explaining) vs unknownTerms (explain simply). Call this at Phase 0 before onboarding!',
+    {},
+    async () => {
+      const services = store.listServiceCards();
+      const glossary = store.listWorkspaceGlossary();
+      return okJson({
+        serviceCards: services,
+        knownTerms: glossary.filter((g) => g.knownByHuman).map((g) => g.term),
+        unknownTerms: glossary.filter((g) => !g.knownByHuman),
+      });
+    }
+  );
+
+  server.tool(
+    'devbrief_upsert_service_card',
+    'Create or update a persistent Service Card (living passport for a service in /repos/*) with purpose, stacks, DB tables, dependencies, gotchas, local run command, and health URL.',
+    {
+      id: z.string().optional(),
+      name: z.string(),
+      repoPath: z.string().describe('e.g. repos/settlement-api'),
+      stacks: z.array(z.string()).default([]),
+      purpose: z.string(),
+      keyFlows: z.array(z.string()).default([]),
+      databasesAndTables: z.array(z.string()).default([]),
+      dependsOn: z.array(z.string()).default([]),
+      usedBy: z.array(z.string()).default([]),
+      gotchas: z.array(z.string()).default([]),
+      localRunCommand: z.string().optional(),
+      healthUrl: z.string().optional().describe('Local loopback health URL, e.g. http://127.0.0.1:5050/health'),
+      ownerTeam: z.string().optional(),
+      linkSessionId: z.string().optional().describe('Optional PBI sessionId that touched this service'),
+    },
+    async (args) => {
+      const card = store.upsertServiceCard(args);
+      notify(args.linkSessionId || 'knowledge');
+      return okJson({ ok: true, serviceCard: card });
+    }
+  );
+
+  server.tool(
+    'devbrief_list_service_cards',
+    'List all persistent Service Cards saved across PBIs.',
+    {},
+    async () => {
+      return okJson({ serviceCards: store.listServiceCards() });
+    }
+  );
+
+  server.tool(
+    'devbrief_audit_diff_coverage',
+    'Compare real git-modified files in session.workspacePath against files covered by reviewCards to ensure no migration, config, or hidden edit was omitted from the review.',
+    {
+      sessionId: z.string(),
+    },
+    async ({ sessionId }) => {
+      const s = store.getSession(sessionId);
+      if (!s) return okJson({ error: `Session "${sessionId}" not found` });
+      const report = computeGitDiffCoverage(s.workspacePath, s.reviewCards);
+      return okJson(report);
     }
   );
 

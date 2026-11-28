@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import {
+  Activity,
+  Check,
   CheckCircle2,
+  Copy,
   Database,
   FileText,
   Image as ImageIcon,
@@ -9,13 +12,22 @@ import {
   ShieldCheck,
   Terminal,
 } from 'lucide-react';
-import type { DevBriefSession, EvidenceItem, VerificationKind, VerificationScenario } from '../types';
-import type { Translations } from '../i18n';
+import type {
+  DevBriefSession,
+  EvidenceItem,
+  HealthCheckResult,
+  ServiceCard,
+  VerificationKind,
+  VerificationScenario,
+} from '../types';
+import type { Lang, Translations } from '../i18n';
 import { api, assetUrl, buildCursorUri } from '../api';
 import { Tooltip } from './Tooltip';
 
 interface VerificationTabProps {
   session: DevBriefSession;
+  services: ServiceCard[];
+  lang: Lang;
   t: Translations;
   showTips: boolean;
   onToggleTips: () => void;
@@ -39,6 +51,8 @@ const STATUS_BADGE: Record<string, string> = {
 
 export const VerificationTab: React.FC<VerificationTabProps> = ({
   session,
+  services,
+  lang,
   t,
   showTips,
   onToggleTips,
@@ -47,6 +61,27 @@ export const VerificationTab: React.FC<VerificationTabProps> = ({
 }) => {
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [comments, setComments] = useState<Record<string, string>>({});
+  const [healthMap, setHealthMap] = useState<Record<string, HealthCheckResult>>({});
+  const [checkingHealth, setCheckingHealth] = useState(false);
+  const [copiedRunId, setCopiedRunId] = useState<string | null>(null);
+
+  const isRu = lang === 'ru';
+  const healthServices = services.filter((s) => Boolean(s.healthUrl?.trim()));
+
+  const handleCheckLocalServices = async () => {
+    if (healthServices.length === 0) return;
+    setCheckingHealth(true);
+    try {
+      const res = await api.checkLocalHealth(
+        healthServices.map((s) => ({ id: s.id, name: s.name, url: s.healthUrl! }))
+      );
+      const next: Record<string, HealthCheckResult> = {};
+      for (const r of res.results) next[r.id] = r;
+      setHealthMap(next);
+    } finally {
+      setCheckingHealth(false);
+    }
+  };
 
   const passedCount = session.verificationScenarios.filter((v) => v.status === 'passed').length;
   const verifiedCount = session.verificationScenarios.filter(
@@ -166,6 +201,89 @@ export const VerificationTab: React.FC<VerificationTabProps> = ({
             {t.hideTips}
           </button>
         </div>
+      )}
+
+      {/* Local Services Health Check Strip */}
+      {healthServices.length > 0 && (
+        <section className="card" style={{ padding: '14px 18px' }}>
+          <div className="card-header" style={{ marginBottom: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Activity size={16} color="var(--cyan)" />
+              <strong style={{ fontSize: 14 }}>
+                {isRu ? 'Локальные сервисы (Health Check)' : 'Local Services Health Check'}
+              </strong>
+            </div>
+            <button
+              className="btn btn-sm btn-primary"
+              disabled={checkingHealth}
+              onClick={handleCheckLocalServices}
+            >
+              <Activity size={12} />
+              {checkingHealth
+                ? isRu
+                  ? 'Проверяю...'
+                  : 'Checking...'
+                : isRu
+                  ? 'Проверить все локально'
+                  : 'Ping Local Services'}
+            </button>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {healthServices.map((svc) => {
+              const res = healthMap[svc.id];
+              return (
+                <div
+                  key={svc.id}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '6px 10px',
+                    borderRadius: 'var(--radius-sm)',
+                    background: 'var(--bg-elevated)',
+                    border: `1px solid ${res ? (res.ok ? 'var(--green)' : 'var(--red)') : 'var(--border)'}`,
+                    fontSize: 12.5,
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 8,
+                      height: 8,
+                      borderRadius: '50%',
+                      background: res
+                        ? res.ok
+                          ? 'var(--green)'
+                          : 'var(--red)'
+                        : 'var(--text-dim)',
+                    }}
+                  />
+                  <strong>{svc.name}</strong>
+                  <span style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>
+                    {res
+                      ? res.ok
+                        ? `UP (${res.statusCode} • ${res.latencyMs}ms)`
+                        : `DOWN`
+                      : svc.healthUrl}
+                  </span>
+                  {svc.localRunCommand && (
+                    <button
+                      className="btn btn-sm"
+                      style={{ padding: '2px 6px' }}
+                      title={svc.localRunCommand}
+                      onClick={async () => {
+                        await navigator.clipboard.writeText(svc.localRunCommand!);
+                        setCopiedRunId(svc.id);
+                        setTimeout(() => setCopiedRunId(null), 1500);
+                      }}
+                    >
+                      {copiedRunId === svc.id ? <Check size={11} /> : <Copy size={11} />}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       {/* Top Strip */}

@@ -1,10 +1,14 @@
 import type {
   CodeRef,
   DevBriefSession,
+  DiffCoverageReport,
   FeedbackKind,
   FeedbackTargetType,
+  HealthCheckResult,
   RiskLevel,
+  ServiceCard,
   SessionSummary,
+  WorkspaceGlossaryEntry,
 } from './types';
 
 async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
@@ -220,7 +224,72 @@ export const api = {
     jsonFetch<DevBriefSession>(`/api/sessions/${encodeURIComponent(sessionId)}/reopen`, {
       method: 'POST',
     }),
+
+  saveHumanNotes: (sessionId: string, notes: string) =>
+    jsonFetch<DevBriefSession>(`/api/sessions/${encodeURIComponent(sessionId)}/notes`, {
+      method: 'PATCH',
+      body: JSON.stringify({ notes }),
+    }),
+
+  getDiffCoverage: (sessionId: string) =>
+    jsonFetch<DiffCoverageReport>(`/api/sessions/${encodeURIComponent(sessionId)}/diff-coverage`),
+
+  getGitFileDiff: (sessionId: string, relPath: string) =>
+    jsonFetch<{ filePath: string; diff: string; isUntracked?: boolean }>(
+      `/api/sessions/${encodeURIComponent(sessionId)}/git-file-diff?path=${encodeURIComponent(relPath)}`
+    ),
+
+  listServices: () => jsonFetch<{ services: ServiceCard[] }>('/api/knowledge/services'),
+
+  upsertService: (
+    payload: Omit<ServiceCard, 'id' | 'updatedAt' | 'recentSessionIds'> & {
+      id?: string;
+      linkSessionId?: string;
+    }
+  ) =>
+    jsonFetch<{ service: ServiceCard; services: ServiceCard[] }>('/api/knowledge/services', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteService: (id: string) =>
+    jsonFetch<{ ok: boolean; services: ServiceCard[] }>(
+      `/api/knowledge/services/${encodeURIComponent(id)}`,
+      { method: 'DELETE' }
+    ),
+
+  listWorkspaceGlossary: () =>
+    jsonFetch<{ glossary: WorkspaceGlossaryEntry[] }>('/api/knowledge/glossary'),
+
+  toggleGlossaryKnown: (payload: {
+    term: string;
+    known: boolean;
+    shortDef?: string;
+    beginnerExplanation?: string;
+    analogy?: string;
+    whereUsed?: string;
+  }) =>
+    jsonFetch<{ glossary: WorkspaceGlossaryEntry[] }>('/api/knowledge/glossary/toggle-known', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteWorkspaceGlossary: (term: string) =>
+    jsonFetch<{ ok: boolean; glossary: WorkspaceGlossaryEntry[] }>(
+      `/api/knowledge/glossary/${encodeURIComponent(term)}`,
+      { method: 'DELETE' }
+    ),
+
+  checkLocalHealth: (targets: { id: string; name: string; url: string }[]) =>
+    jsonFetch<{ results: HealthCheckResult[] }>('/api/health-check', {
+      method: 'POST',
+      body: JSON.stringify({ targets }),
+    }),
 };
+
+export function exportHtmlUrl(sessionId: string): string {
+  return `/api/sessions/${encodeURIComponent(sessionId)}/export/html`;
+}
 
 export function assetUrl(sessionId: string, filename: string): string {
   return `/api/sessions/${encodeURIComponent(sessionId)}/assets/${encodeURIComponent(filename)}`;

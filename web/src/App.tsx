@@ -2,13 +2,20 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Globe, HelpCircle, Moon, Sun } from 'lucide-react';
 import { api, type DevBriefConfig } from './api';
 import { getTranslations, type Lang } from './i18n';
-import type { DevBriefSession, SessionSummary } from './types';
+import type {
+  DevBriefSession,
+  ServiceCard,
+  SessionSummary,
+  WorkspaceGlossaryEntry,
+} from './types';
 import { Sidebar } from './components/Sidebar';
 import { Header, type ActiveTab } from './components/Header';
 import { OnboardingTab } from './components/OnboardingTab';
 import { ReviewTab } from './components/ReviewTab';
 import { VerificationTab } from './components/VerificationTab';
+import { KnowledgeView } from './components/KnowledgeView';
 import { AgentQueueDrawer } from './components/AgentQueueDrawer';
+import { NotesDrawer } from './components/NotesDrawer';
 import { GuideModal } from './components/GuideModal';
 import { ToastBar, type ToastItem } from './components/ToastBar';
 
@@ -37,7 +44,10 @@ export const App: React.FC = () => {
   const [showTips, setShowTips] = useState<boolean>(() => {
     return localStorage.getItem('devbrief-hide-tips') !== '1';
   });
+  const [appMode, setAppMode] = useState<'sessions' | 'knowledge'>('sessions');
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
+  const [services, setServices] = useState<ServiceCard[]>([]);
+  const [workspaceGlossary, setWorkspaceGlossary] = useState<WorkspaceGlossaryEntry[]>([]);
   const [config, setConfig] = useState<DevBriefConfig>({});
   const [dataDir, setDataDir] = useState<string>('');
   const [activeId, setActiveId] = useState<string | null>(() => readUrlParams().session || null);
@@ -45,6 +55,7 @@ export const App: React.FC = () => {
   const [session, setSession] = useState<DevBriefSession | null>(null);
   const [connected, setConnected] = useState(false);
   const [queueOpen, setQueueOpen] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
@@ -92,10 +103,17 @@ export const App: React.FC = () => {
 
   const loadList = useCallback(async () => {
     try {
-      const [data, cfg] = await Promise.all([api.listSessions(), api.getConfig()]);
+      const [data, cfg, svcRes, glossRes] = await Promise.all([
+        api.listSessions(),
+        api.getConfig(),
+        api.listServices(),
+        api.listWorkspaceGlossary(),
+      ]);
       setSessions(data.sessions);
       setDataDir(data.dataDir);
       setConfig(cfg);
+      setServices(svcRes.services);
+      setWorkspaceGlossary(glossRes.glossary);
       setActiveId((prev) => {
         if (prev && data.sessions.some((s) => s.id === prev)) return prev;
         return data.sessions[0]?.id ?? null;
@@ -143,7 +161,7 @@ export const App: React.FC = () => {
     return () => es.close();
   }, [activeId, loadList, loadActiveSession]);
 
-  // Global keyboard shortcuts (1/2/3 tabs, Q queue, [ sidebar, ? guide, Esc close)
+  // Global keyboard shortcuts (1/2/3 tabs, Q queue, N notes, [ sidebar, ? guide, Esc close)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -156,16 +174,24 @@ export const App: React.FC = () => {
 
       if (e.key === 'Escape') {
         setQueueOpen(false);
+        setNotesOpen(false);
         setGuideOpen(false);
         if (window.innerWidth <= 980) setSidebarCollapsed(true);
         return;
       }
       if (isTyping || e.ctrlKey || e.metaKey || e.altKey) return;
 
-      if (e.key === '1') setActiveTab('onboarding');
-      else if (e.key === '2') setActiveTab('review');
-      else if (e.key === '3') setActiveTab('verification');
-      else if (e.key === 'q' || e.key === 'Q') setQueueOpen((v) => !v);
+      if (e.key === '1') {
+        setAppMode('sessions');
+        setActiveTab('onboarding');
+      } else if (e.key === '2') {
+        setAppMode('sessions');
+        setActiveTab('review');
+      } else if (e.key === '3') {
+        setAppMode('sessions');
+        setActiveTab('verification');
+      } else if (e.key === 'q' || e.key === 'Q') setQueueOpen((v) => !v);
+      else if (e.key === 'n' || e.key === 'N') setNotesOpen((v) => !v);
       else if (e.key === '[') setSidebarCollapsed((v) => !v);
       else if (e.key === '?') setGuideOpen((v) => !v);
     };
@@ -195,11 +221,15 @@ export const App: React.FC = () => {
       <Sidebar
         sessions={sessions}
         activeId={activeId}
+        appMode={appMode}
+        servicesCount={services.length}
         connected={connected}
         dataDir={dataDir}
         collapsed={sidebarCollapsed}
+        lang={lang}
         t={t}
         onSelect={(id) => setActiveId(id)}
+        onModeChange={setAppMode}
         onRefresh={() => {
           loadList();
           if (activeId) loadActiveSession(activeId);
@@ -209,7 +239,25 @@ export const App: React.FC = () => {
       />
 
       <main className="main-area">
-        {session ? (
+        {appMode === 'knowledge' ? (
+          <KnowledgeView
+            services={services}
+            glossary={workspaceGlossary}
+            lang={lang}
+            theme={theme}
+            sidebarCollapsed={sidebarCollapsed}
+            onToggleSidebar={() => setSidebarCollapsed((v) => !v)}
+            onToggleLang={toggleLang}
+            onToggleTheme={toggleTheme}
+            onServicesChange={setServices}
+            onGlossaryChange={setWorkspaceGlossary}
+            onOpenSession={(sid) => {
+              setActiveId(sid);
+              setAppMode('sessions');
+            }}
+            onNotify={(msg, tone) => notify(msg, tone)}
+          />
+        ) : session ? (
           <>
             <Header
               session={session}
@@ -224,6 +272,7 @@ export const App: React.FC = () => {
               onToggleLang={toggleLang}
               onToggleSidebar={() => setSidebarCollapsed((v) => !v)}
               onOpenQueue={() => setQueueOpen(true)}
+              onOpenNotes={() => setNotesOpen(true)}
               onOpenGuide={() => setGuideOpen(true)}
               onUpdateSession={handleSessionUpdate}
               onUpdateConfig={setConfig}
@@ -233,17 +282,21 @@ export const App: React.FC = () => {
               {activeTab === 'onboarding' && (
                 <OnboardingTab
                   session={session}
+                  workspaceGlossary={workspaceGlossary}
                   theme={theme}
+                  lang={lang}
                   t={t}
                   showTips={showTips}
                   onToggleTips={() => setShowTips((v) => !v)}
                   onUpdate={handleSessionUpdate}
+                  onWorkspaceGlossaryChange={setWorkspaceGlossary}
                   onNotify={notify}
                 />
               )}
               {activeTab === 'review' && (
                 <ReviewTab
                   session={session}
+                  lang={lang}
                   t={t}
                   showTips={showTips}
                   onToggleTips={() => setShowTips((v) => !v)}
@@ -254,6 +307,8 @@ export const App: React.FC = () => {
               {activeTab === 'verification' && (
                 <VerificationTab
                   session={session}
+                  services={services}
+                  lang={lang}
                   t={t}
                   showTips={showTips}
                   onToggleTips={() => setShowTips((v) => !v)}
@@ -271,6 +326,15 @@ export const App: React.FC = () => {
               onClose={() => setQueueOpen(false)}
               onUpdate={handleSessionUpdate}
               onJumpTab={setActiveTab}
+              onNotify={(msg, tone) => notify(msg, tone)}
+            />
+
+            <NotesDrawer
+              open={notesOpen}
+              session={session}
+              lang={lang}
+              onClose={() => setNotesOpen(false)}
+              onUpdate={handleSessionUpdate}
               onNotify={(msg, tone) => notify(msg, tone)}
             />
           </>

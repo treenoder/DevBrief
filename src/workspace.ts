@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import type { DiffCoverageFile, DiffCoverageReport, ReviewCard } from './types.js';
 
 export interface WorkspaceRepoInfo {
   name: string;
@@ -225,4 +226,209 @@ export function getWorkspaceGitDiffSummary(workspacePath: string, repoName?: str
   }
 
   return summaries;
+}
+
+function normalizeRelPath(p: string): string {
+  return p.replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\/+/, '').trim();
+}
+
+function collectGitTargets(absRoot: string): { dir: string; prefix: string; repoName: string }[] {
+  const targets: { dir: string; prefix: string; repoName: string }[] = [];
+  const reposDir = path.join(absRoot, 'repos');
+
+  if (fs.existsSync(reposDir) && fs.statSync(reposDir).isDirectory()) {
+    if (fs.existsSync(path.join(absRoot, '.git'))) {
+      targets.push({ dir: absRoot, prefix: '', repoName: 'root' });
+    }
+    for (const entry of fs.readdirSync(reposDir, { withFileTypes: true })) {
+      if (entry.isDirectory() && !IGNORE_DIRS.has(entry.name)) {
+        const subDir = path.join(reposDir, entry.name);
+        if (fs.existsSync(path.join(subDir, '.git'))) {
+          targets.push({
+            dir: subDir,
+            prefix: `repos/${entry.name}/`,
+            repoName: `repos/${entry.name}`,
+          });
+        }
+      }
+    }
+  } else if (fs.existsSync(path.join(absRoot, '.git'))) {
+    targets.push({ dir: absRoot, prefix: '', repoName: path.basename(absRoot) });
+  }
+
+  return targets;
+}
+
+export function computeGitDiffCoverage(
+  workspacePath: string | undefined,
+  reviewCards: ReviewCard[]
+): DiffCoverageReport {
+  if (!workspacePath || !fs.existsSync(workspacePath)) {
+    return {
+      workspacePath: workspacePath || '',
+      available: false,
+      reason: 'Workspace path is not set or does not exist on this machine.',
+      totalChangedFiles: 0,
+      coveredCount: 0,
+      uncoveredCount: 0,
+      coveragePct: 100,
+      files: [],
+    };
+  }
+
+  const absRoot = path.resolve(workspacePath);
+  const targets = collectGitTargets(absRoot);
+  if (targets.length === 0) {
+    return {
+      workspacePath: absRoot,
+      available: false,
+      reason: 'No git repositories found in workspace root or /repos/*.',
+      totalChangedFiles: 0,
+      coveredCount: 0,
+      uncoveredCount: 0,
+      coveragePct: 100,
+      files: [],
+    };
+  }
+
+  // Index all file paths mentioned across reviewCards (both diffs and codeRefs)
+  const cardPaths: { cardId: string; norm: string }[] = [];
+  for (const card of reviewCards) {
+    const rawPaths = [
+      ...card.diffs.map((d) => d.filePath),
+      ...card.codeRefs.map((r) => r.path),
+    ];
+    for (const rp of rawPaths) {
+      let norm = normalizeRelPath(rp);
+      const absRootNorm = normalizeRelPath(absRoot).toLowerCase();
+      if (norm.toLowerCase().startsWith(absRootNorm + '/')) {
+        norm = norm.slice(absRootNorm.length + 1);
+      }
+      if (norm) cardPaths.push({ cardId: card.id, norm: norm.toLowerCase() });
+    }
+  }
+
+  const filesMap = new Map<string, DiffCoverageFile>();
+
+  for (const target of targets) {
+    // Parse numstat (staged + unstaged against HEAD, fallback to diff against index if no HEAD)
+    const numstatRaw =
+      runGit(target.dir, ['diff', '--numstat', 'HEAD']) ??
+      runGit(target.dir, ['diff', '--numstat']) ??
+      '';
+    const statByRel = new Map<string, { add: number; del: number }>();
+    for (const line of numstatRaw.split(/\r?\n/)) {
+      const parts = line.split('\t');
+      if (parts.length >= 3) {
+        const add = Number(parts[0]) || 0;
+        const del = Number(parts[1]) || 0;
+        const fileRel = normalizeRelPath(parts[2]);
+        statByRel.set(fileRel, { add, del });
+      }
+    }
+
+    const porcelain = runGit(target.dir, ['status', '--porcelain=v1', '-uall']) ?? '';
+    for (const line of porcelain.split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      const status = line.slice(0, 2).trim() || 'M';
+      let rawFile = line.slice(3).trim();
+      if (rawFile.includes(' -> ')) {
+        rawFile = rawFile.split(' -> ').pop()!.trim();
+      }
+      rawFile = rawFile.replace(/^"|"$/g, '');
+      const relInRepo = normalizeRelPath(rawFile);
+      const fullRel = normalizeRelPath(`${target.prefix}${relInRepo}`);
+      if (!fullRel || filesMap.has(fullRel)) continue;
+
+      const lowerFull = fullRel.toLowerCase();
+      const lowerRepoRel = relInRepo.toLowerCase();
+      const matchedCardIds = Array.from(
+        new Set(
+          cardPaths
+            .filter(
+              (cp) =>
+                cp.norm === lowerFull ||
+                cp.norm === lowerRepoRel ||
+                lowerFull.endsWith('/' + cp.norm) ||
+                cp.norm.endsWith('/' + lowerFull)
+            )
+            .map((cp) => cp.cardId)
+        )
+      );
+
+      const counts = statByRel.get(relInRepo) || { add: 0, del: 0 };
+      filesMap.set(fullRel, {
+        path: fullRel,
+        repo: target.repoName,
+        status,
+        additions: counts.add,
+        deletions: counts.del,
+        covered: matchedCardIds.length > 0,
+        cardIds: matchedCardIds,
+      });
+    }
+  }
+
+  const files = Array.from(filesMap.values()).sort((a, b) => {
+    if (a.covered !== b.covered) return a.covered ? 1 : -1;
+    return a.path.localeCompare(b.path);
+  });
+  const coveredCount = files.filter((f) => f.covered).length;
+  const totalChangedFiles = files.length;
+  const uncoveredCount = totalChangedFiles - coveredCount;
+  const coveragePct =
+    totalChangedFiles === 0 ? 100 : Math.round((coveredCount / totalChangedFiles) * 100);
+
+  return {
+    workspacePath: absRoot,
+    available: true,
+    totalChangedFiles,
+    coveredCount,
+    uncoveredCount,
+    coveragePct,
+    files,
+  };
+}
+
+export function getRealFileGitDiff(
+  workspacePath: string,
+  relativeFilePath: string
+): { filePath: string; diff: string; isUntracked?: boolean } {
+  const absRoot = path.resolve(workspacePath);
+  const cleanRel = normalizeRelPath(relativeFilePath);
+  const absFile = path.resolve(absRoot, cleanRel);
+
+  // Path traversal guard
+  if (!absFile.toLowerCase().startsWith(absRoot.toLowerCase())) {
+    throw new Error('File path must reside inside the workspace root');
+  }
+
+  // Find containing git repo (could be /repos/<name> or root)
+  const targets = collectGitTargets(absRoot).sort((a, b) => b.dir.length - a.dir.length);
+  const repo = targets.find((t) =>
+    absFile.toLowerCase().startsWith(path.resolve(t.dir).toLowerCase())
+  );
+
+  if (repo) {
+    const relToRepo = path.relative(repo.dir, absFile).replace(/\\/g, '/');
+    const gitDiff =
+      runGit(repo.dir, ['diff', 'HEAD', '--', relToRepo]) ||
+      runGit(repo.dir, ['diff', '--cached', '--', relToRepo]) ||
+      runGit(repo.dir, ['diff', '--', relToRepo]);
+    if (gitDiff && gitDiff.trim()) {
+      const clipped = gitDiff.length > 24000 ? `${gitDiff.slice(0, 24000)}\n... (diff truncated)` : gitDiff;
+      return { filePath: cleanRel, diff: clipped };
+    }
+  }
+
+  // Untracked / new file preview
+  if (fs.existsSync(absFile) && fs.statSync(absFile).isFile()) {
+    const content = fs.readFileSync(absFile, 'utf8');
+    const lines = content.split(/\r?\n/).slice(0, 180);
+    const formatted = lines.map((l) => `+ ${l}`).join('\n');
+    const suffix = content.split(/\r?\n/).length > 180 ? '\n... (file preview truncated at 180 lines)' : '';
+    return { filePath: cleanRel, diff: formatted + suffix, isUntracked: true };
+  }
+
+  return { filePath: cleanRel, diff: '(No diff available for this file)' };
 }

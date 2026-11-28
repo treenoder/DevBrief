@@ -1,17 +1,21 @@
 import React, { useState } from 'react';
-import { RefreshCw, Trash2, X } from 'lucide-react';
+import { FolderKanban, RefreshCw, Server, Trash2, X } from 'lucide-react';
 import type { SessionPhase, SessionSummary } from '../types';
-import type { Translations } from '../i18n';
+import type { Lang, Translations } from '../i18n';
 import { Tooltip } from './Tooltip';
 
 interface SidebarProps {
   sessions: SessionSummary[];
   activeId: string | null;
+  appMode: 'sessions' | 'knowledge';
+  servicesCount: number;
   connected: boolean;
   dataDir: string;
   collapsed: boolean;
+  lang: Lang;
   t: Translations;
   onSelect: (id: string) => void;
+  onModeChange: (mode: 'sessions' | 'knowledge') => void;
   onRefresh: () => void;
   onDelete: (id: string) => void;
   onCloseMobile: () => void;
@@ -29,11 +33,15 @@ const PHASE_CLS: Record<SessionPhase, string> = {
 export const Sidebar: React.FC<SidebarProps> = ({
   sessions,
   activeId,
+  appMode,
+  servicesCount,
   connected,
   dataDir,
   collapsed,
+  lang,
   t,
   onSelect,
+  onModeChange,
   onRefresh,
   onDelete,
   onCloseMobile,
@@ -53,7 +61,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
   });
 
   const handleSelectItem = (id: string) => {
+    onModeChange('sessions');
     onSelect(id);
+    if (window.innerWidth <= 980) onCloseMobile();
+  };
+
+  const handleOpenKnowledge = () => {
+    onModeChange('knowledge');
     if (window.innerWidth <= 980) onCloseMobile();
   };
 
@@ -94,6 +108,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           </div>
           <div className="brand-sub">MCP Workbench • Context → Review → Evidence</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 10 }}>
+            <button
+              className={`btn btn-sm ${appMode === 'sessions' ? 'btn-primary' : ''}`}
+              style={{ justifyContent: 'center' }}
+              onClick={() => onModeChange('sessions')}
+            >
+              <FolderKanban size={12} /> {lang === 'ru' ? 'Задачи' : 'PBIs'} ({sessions.length})
+            </button>
+            <button
+              className={`btn btn-sm ${appMode === 'knowledge' ? 'btn-primary' : ''}`}
+              style={{ justifyContent: 'center' }}
+              onClick={handleOpenKnowledge}
+            >
+              <Server size={12} /> {lang === 'ru' ? 'Сервисы' : 'Services'} ({servicesCount})
+            </button>
+          </div>
           <input
             className="sidebar-search"
             placeholder={t.searchPlaceholder}

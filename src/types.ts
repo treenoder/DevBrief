@@ -49,6 +49,29 @@ export interface GlossaryTerm {
   codeRef?: CodeRef;
 }
 
+export interface WorkspaceGlossaryEntry extends GlossaryTerm {
+  knownByHuman: boolean;
+  updatedAt: string;
+}
+
+export interface ServiceCard {
+  id: string;
+  name: string;
+  repoPath: string;
+  stacks: string[];
+  purpose: string;
+  keyFlows: string[];
+  databasesAndTables: string[];
+  dependsOn: string[];
+  usedBy: string[];
+  gotchas: string[];
+  localRunCommand?: string;
+  healthUrl?: string;
+  ownerTeam?: string;
+  recentSessionIds: string[];
+  updatedAt: string;
+}
+
 export interface BlastRadiusItem {
   id: string;
   service: string;
@@ -186,6 +209,43 @@ export interface DocUpdateProposal {
   status: 'proposed' | 'approved' | 'skipped' | 'applied';
 }
 
+export interface ActivityLogEntry {
+  ts: string;
+  actor: 'agent' | 'human';
+  summary: string;
+}
+
+export interface DiffCoverageFile {
+  path: string;
+  repo: string;
+  status: string;
+  additions: number;
+  deletions: number;
+  covered: boolean;
+  cardIds: string[];
+}
+
+export interface DiffCoverageReport {
+  workspacePath: string;
+  available: boolean;
+  reason?: string;
+  totalChangedFiles: number;
+  coveredCount: number;
+  uncoveredCount: number;
+  coveragePct: number;
+  files: DiffCoverageFile[];
+}
+
+export interface HealthCheckResult {
+  id: string;
+  name: string;
+  url: string;
+  ok: boolean;
+  statusCode?: number;
+  latencyMs?: number;
+  error?: string;
+}
+
 export interface DevBriefSession {
   id: string;
   title: string;
@@ -198,6 +258,8 @@ export interface DevBriefSession {
   updatedAt: string;
   specApprovedAt?: string;
   reviewApprovedAt?: string;
+  humanNotes?: string;
+  activityLog?: ActivityLogEntry[];
   overview?: Overview;
   walkthrough: WalkthroughStep[];
   glossary: GlossaryTerm[];

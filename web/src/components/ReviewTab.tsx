@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -7,19 +8,24 @@ import {
   Code2,
   Copy,
   Cpu,
+  Eye,
   GitPullRequest,
   HelpCircle,
   Info,
+  MessageSquarePlus,
+  RefreshCw,
   RotateCcw,
+  ShieldCheck,
   Wrench,
 } from 'lucide-react';
-import type { DevBriefSession, ReviewCard } from '../types';
-import type { Translations } from '../i18n';
+import type { DevBriefSession, DiffCoverageReport, ReviewCard } from '../types';
+import type { Lang, Translations } from '../i18n';
 import { api, buildCursorUri } from '../api';
 import { Tooltip } from './Tooltip';
 
 interface ReviewTabProps {
   session: DevBriefSession;
+  lang: Lang;
   t: Translations;
   showTips: boolean;
   onToggleTips: () => void;
@@ -57,6 +63,7 @@ function renderDiffLines(snippet: string) {
 
 export const ReviewTab: React.FC<ReviewTabProps> = ({
   session,
+  lang,
   t,
   showTips,
   onToggleTips,
@@ -67,6 +74,66 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
   const [expandedDiffs, setExpandedDiffs] = useState<Record<string, boolean>>({});
   const [comments, setComments] = useState<Record<string, string>>({});
   const [copiedDiffKey, setCopiedDiffKey] = useState<string | null>(null);
+  const [coverage, setCoverage] = useState<DiffCoverageReport | null>(null);
+  const [loadingCov, setLoadingCov] = useState(false);
+  const [showAllCovFiles, setShowAllCovFiles] = useState(false);
+  const [realDiffs, setRealDiffs] = useState<Record<string, string>>({});
+  const [loadingDiffPath, setLoadingDiffPath] = useState<string | null>(null);
+
+  const isRu = lang === 'ru';
+
+  const loadCoverage = useCallback(async () => {
+    setLoadingCov(true);
+    try {
+      const report = await api.getDiffCoverage(session.id);
+      setCoverage(report);
+    } catch {
+      setCoverage(null);
+    } finally {
+      setLoadingCov(false);
+    }
+  }, [session.id]);
+
+  useEffect(() => {
+    loadCoverage();
+  }, [loadCoverage, session.reviewCards.length]);
+
+  const handleViewRealDiff = async (filePath: string) => {
+    if (realDiffs[filePath]) {
+      setRealDiffs((prev) => {
+        const next = { ...prev };
+        delete next[filePath];
+        return next;
+      });
+      return;
+    }
+    setLoadingDiffPath(filePath);
+    try {
+      const res = await api.getGitFileDiff(session.id, filePath);
+      setRealDiffs((prev) => ({ ...prev, [filePath]: res.diff }));
+    } catch (err) {
+      setRealDiffs((prev) => ({
+        ...prev,
+        [filePath]: `Error loading git diff: ${err instanceof Error ? err.message : String(err)}`,
+      }));
+    } finally {
+      setLoadingDiffPath(null);
+    }
+  };
+
+  const handleAskAboutUncovered = async (filePath: string) => {
+    const updated = await api.submitFeedback(session.id, {
+      targetType: 'review',
+      targetId: filePath,
+      targetLabel: `Uncovered file: ${filePath}`,
+      kind: 'question',
+      message: isRu
+        ? `Файл "${filePath}" изменён в git, но не попал в карточки ревью. Объясни, что там изменилось и зачем, и добавь карточку если это важно.`
+        : `File "${filePath}" is modified in git but not covered by any review card. Explain what changed and why, and add a review card if significant.`,
+    });
+    onUpdate(updated);
+    onNotify(t.toastQuestionQueued, 'warning');
+  };
 
   const sortedCards = [...session.reviewCards].sort(
     (a, b) => (RISK_ORDER[a.risk] ?? 9) - (RISK_ORDER[b.risk] ?? 9)
@@ -149,6 +216,140 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
             {t.hideTips}
           </button>
         </div>
+      )}
+
+      {/* Diff Coverage Auditor (Anti-Hallucination Guard against omitted git edits!) */}
+      {coverage && coverage.available && coverage.totalChangedFiles > 0 && (
+        <section
+          className="card"
+          style={{
+            padding: '14px 18px',
+            borderColor: coverage.uncoveredCount > 0 ? 'var(--amber)' : 'var(--green)',
+          }}
+        >
+          <div className="card-header" style={{ marginBottom: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              {coverage.uncoveredCount > 0 ? (
+                <AlertTriangle size={16} color="var(--amber)" />
+              ) : (
+                <ShieldCheck size={16} color="var(--green)" />
+              )}
+              <strong style={{ fontSize: 14 }}>
+                {isRu ? 'Аудит покрытия реального git diff:' : 'Real Git Diff Coverage Auditor:'}
+              </strong>
+              <span
+                className={`badge ${coverage.uncoveredCount > 0 ? 'badge-amber' : 'badge-green'}`}
+              >
+                {coverage.coveredCount}/{coverage.totalChangedFiles}{' '}
+                {isRu ? 'файлов в карточках' : 'files covered'} ({coverage.coveragePct}%)
+              </span>
+              {coverage.uncoveredCount > 0 && (
+                <span className="badge badge-red">
+                  {isRu
+                    ? `Не упомянуто агентом: ${coverage.uncoveredCount}`
+                    : `Not mentioned by agent: ${coverage.uncoveredCount}`}
+                </span>
+              )}
+            </div>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button
+                className="btn btn-sm"
+                onClick={() => setShowAllCovFiles((v) => !v)}
+              >
+                {showAllCovFiles
+                  ? isRu
+                    ? 'Скрыть список'
+                    : 'Hide files'
+                  : isRu
+                    ? `Показать файлы (${coverage.totalChangedFiles})`
+                    : `Inspect files (${coverage.totalChangedFiles})`}
+              </button>
+              <button className="btn btn-sm" disabled={loadingCov} onClick={loadCoverage}>
+                <RefreshCw size={12} />
+              </button>
+            </div>
+          </div>
+
+          <div className="progress-track">
+            <div
+              className="progress-fill"
+              style={{
+                width: `${coverage.coveragePct}%`,
+                background: coverage.uncoveredCount > 0 ? 'var(--amber)' : 'var(--green)',
+              }}
+            />
+          </div>
+
+          {(coverage.uncoveredCount > 0 || showAllCovFiles) && (
+            <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {(showAllCovFiles
+                ? coverage.files
+                : coverage.files.filter((f) => !f.covered)
+              ).map((f) => (
+                <div
+                  key={f.path}
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: 'var(--radius-sm)',
+                    background: 'var(--bg-elevated)',
+                    border: `1px solid ${f.covered ? 'var(--border)' : 'var(--amber)'}`,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <span className={`badge ${f.covered ? 'badge-green' : 'badge-amber'}`}>
+                        {f.covered ? (isRu ? 'Покрыт' : 'Covered') : isRu ? 'Пропущен' : 'Uncovered'}
+                      </span>
+                      <code style={{ fontSize: 12 }}>{f.path}</code>
+                      {(f.additions > 0 || f.deletions > 0) && (
+                        <span style={{ fontSize: 11.5, fontFamily: 'var(--font-mono)' }}>
+                          <span style={{ color: 'var(--green)' }}>+{f.additions}</span>{' '}
+                          <span style={{ color: 'var(--red)' }}>-{f.deletions}</span>
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ display: 'flex', gap: 4 }}>
+                      <button
+                        className="btn btn-sm"
+                        disabled={loadingDiffPath === f.path}
+                        onClick={() => handleViewRealDiff(f.path)}
+                      >
+                        <Eye size={12} />
+                        {realDiffs[f.path]
+                          ? isRu
+                            ? 'Скрыть diff'
+                            : 'Hide diff'
+                          : isRu
+                            ? 'Реальный diff'
+                            : 'Real git diff'}
+                      </button>
+                      <a
+                        className="btn btn-sm"
+                        href={buildCursorUri({ path: f.path }, session.workspacePath)}
+                      >
+                        Cursor →
+                      </a>
+                      {!f.covered && (
+                        <button
+                          className="btn btn-sm btn-warning"
+                          onClick={() => handleAskAboutUncovered(f.path)}
+                        >
+                          <MessageSquarePlus size={12} />
+                          {isRu ? 'Спросить агента' : 'Ask agent'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  {realDiffs[f.path] && (
+                    <div className="diff-block" style={{ marginTop: 8 }}>
+                      <pre className="diff-pre">{renderDiffLines(realDiffs[f.path])}</pre>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       )}
 
       {/* Filter & Summary Bar */}

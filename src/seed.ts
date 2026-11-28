@@ -47,6 +47,14 @@ export function seedDemoSession(store: SessionStore, workspacePath?: string): De
     createdAt: now,
     updatedAt: now,
     specApprovedAt: now,
+    humanNotes:
+      'Before opening PR: double-check staging erp_export_map migration order and confirm QA can test two sequential partial credits on the same invoice.',
+    activityLog: [
+      { ts: now, actor: 'agent', summary: 'Attached Before/After portal screenshots & Billing DB SQL proof' },
+      { ts: now, actor: 'agent', summary: 'Published 3 Decision-First review cards (including C# -> Python Stack Bridge)' },
+      { ts: now, actor: 'human', summary: 'Approved Context, Open Questions, and 2 Blast Radius invariants' },
+      { ts: now, actor: 'agent', summary: 'Created PBI-48210 onboarding briefing with AS-IS/TO-BE diagrams' },
+    ],
     overview: {
       tldr: 'Adds support for crediting part of an invoice via a Partial Credit Memo. Requests enter the new C# Settlement API, persist atomically using the Outbox pattern, and asynchronously recalculate the balance in the existing Python Billing Worker.',
       businessGoal: 'Customer support needs to issue partial fee adjustments without voiding and re-issuing entire invoices, which currently breaks accounting reconciliation.',
@@ -370,5 +378,78 @@ WHERE invoice_no = 'INV-88412';
   };
 
   store.saveSession(session);
+
+  // Sync glossary into persistent workspace glossary & mark one basic term as already known
+  store.syncGlossaryTerms(session.glossary);
+  store.setGlossaryTermKnown('Balance Due', true);
+
+  // Seed persistent Living Service Cards so the Services Knowledge Base is immediately rich
+  store.upsertServiceCard({
+    id: 'settlement-api',
+    name: 'settlement-api',
+    repoPath: 'repos/settlement-api',
+    stacks: ['C# / .NET 8', 'EF Core', 'PostgreSQL', 'RabbitMQ'],
+    purpose: 'Financial write service handling credit memos, settlements, and idempotent ledger mutations.',
+    keyFlows: [
+      'POST /v2/credits -> ApplyCreditHandler -> OutboxMessage -> RabbitMQ',
+      'OutboxPublisher BackgroundService polls every 2s in batches of 50',
+    ],
+    databasesAndTables: ['SettlementDB: credit_memos, outbox_messages, invoice_snapshots'],
+    dependsOn: ['PostgreSQL (SettlementDB)', 'RabbitMQ'],
+    usedBy: ['portal-web', 'billing-worker (via CreditAppliedEvent)'],
+    gotchas: [
+      'Requires X-Idempotency-Key header on all write endpoints or returns 400.',
+      'Optimistic concurrency uses RowVersion — callers must handle 409 Conflict.',
+    ],
+    localRunCommand: 'dotnet run --project repos/settlement-api/Settlement.Api.csproj',
+    healthUrl: 'http://127.0.0.1:5050/health',
+    ownerTeam: 'Payments Platform',
+    linkSessionId: sessionId,
+  });
+
+  store.upsertServiceCard({
+    id: 'billing-worker',
+    name: 'billing-worker',
+    repoPath: 'repos/billing-worker',
+    stacks: ['Python 3.12', 'SQLAlchemy', 'RabbitMQ', 'Celery'],
+    purpose: 'Core billing ledger consumer, invoice state machine, PDF notifications, and nightly ERP export.',
+    keyFlows: [
+      'CreditAppliedEvent consumer -> recalculates balance_due & status',
+      'Nightly erp_export.py job -> syncs PAID/CREDITED/PARTIALLY_CREDITED invoices',
+    ],
+    databasesAndTables: ['BillingDB: invoices, applied_credits (UNIQUE credit_id), erp_export_map'],
+    dependsOn: ['PostgreSQL (BillingDB)', 'RabbitMQ', 'SMTP / Notification Service'],
+    usedBy: ['ERP Finance Pipeline', 'Reporting BI'],
+    gotchas: [
+      'erp_export_map has a strict status whitelist — adding any new invoice status requires updating erp_export.py.',
+      'Full credit (balance_due == 0) triggers final_credit_memo.pdf; partial credits MUST NOT trigger it.',
+    ],
+    localRunCommand: 'cd repos/billing-worker && uvicorn app.main:app --port 8001 --reload',
+    healthUrl: 'http://127.0.0.1:8001/health',
+    ownerTeam: 'Billing Core',
+    linkSessionId: sessionId,
+  });
+
+  store.upsertServiceCard({
+    id: 'portal-web',
+    name: 'portal-web',
+    repoPath: 'repos/portal-web',
+    stacks: ['React', 'TypeScript', 'Vite'],
+    purpose: 'Internal operations & customer support billing portal for managing invoices and issuing credits.',
+    keyFlows: [
+      'Invoice Detail view -> Apply Partial Credit modal -> POST /v2/credits',
+    ],
+    databasesAndTables: ['None (calls settlement-api and billing-worker APIs)'],
+    dependsOn: ['settlement-api', 'billing-worker'],
+    usedBy: ['Support & Finance Operations'],
+    gotchas: [
+      'Always generates a fresh UUID X-Idempotency-Key when the credit modal opens, NOT on retry clicks.',
+    ],
+    localRunCommand: 'cd repos/portal-web && npm run dev',
+    healthUrl: 'http://127.0.0.1:5174',
+    ownerTeam: 'Billing UI',
+    linkSessionId: sessionId,
+  });
+
   return session;
 }

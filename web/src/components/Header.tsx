@@ -3,6 +3,7 @@ import {
   BookOpen,
   Check,
   Copy,
+  Download,
   ExternalLink,
   FileDown,
   GitPullRequest,
@@ -14,6 +15,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   ShieldCheck,
+  StickyNote,
   Sun,
   X,
 } from 'lucide-react';
@@ -23,6 +25,7 @@ import {
   api,
   buildMarkdownReport,
   detectTrackerLabel,
+  exportHtmlUrl,
   resolveClientWorkItemUrl,
   type DevBriefConfig,
 } from '../api';
@@ -43,6 +46,7 @@ interface HeaderProps {
   onToggleLang: () => void;
   onToggleSidebar: () => void;
   onOpenQueue: () => void;
+  onOpenNotes: () => void;
   onOpenGuide: () => void;
   onUpdateSession: (session: DevBriefSession) => void;
   onUpdateConfig: (config: DevBriefConfig) => void;
@@ -71,6 +75,7 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleLang,
   onToggleSidebar,
   onOpenQueue,
+  onOpenNotes,
   onOpenGuide,
   onUpdateSession,
   onUpdateConfig,
@@ -287,11 +292,40 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           </Tooltip>
 
+          <Tooltip
+            title={lang === 'ru' ? 'Заметки и таймлайн' : 'Scratchpad & Timeline'}
+            description={
+              lang === 'ru'
+                ? 'Личный блокнот по задаче + хронология событий, чтобы мгновенно вспомнить «где я остановился».'
+                : 'Personal PBI notes + recent activity timeline so you can resume context in seconds.'
+            }
+            shortcut="N"
+          >
+            <button className="btn" onClick={onOpenNotes}>
+              <StickyNote size={14} color={session.humanNotes?.trim() ? 'var(--purple)' : undefined} />
+              {lang === 'ru' ? 'Заметки' : 'Notes'}
+            </button>
+          </Tooltip>
+
           <Tooltip title={t.tips.exportReport.title} description={t.tips.exportReport.desc}>
             <button className="btn" onClick={handleExportMarkdown}>
               {copiedReport ? <Check size={14} /> : <FileDown size={14} />}
               {copiedReport ? t.exportReportCopied : t.exportReportBtn}
             </button>
+          </Tooltip>
+
+          <Tooltip
+            title={lang === 'ru' ? 'Скачать автономный HTML-отчёт' : 'Download Standalone HTML Pack'}
+            description={
+              lang === 'ru'
+                ? 'Сохраняет один самодостаточный .html файл со встроенными скриншотами, SQL и ревью — удобно прикрепить к PBI в Azure DevOps или скинуть QA.'
+                : 'Downloads one self-contained .html file with base64-embedded screenshots, SQL proofs, and review cards — ideal for attaching to Azure DevOps or sharing with QA.'
+            }
+          >
+            <a className="btn" href={exportHtmlUrl(session.id)} download>
+              <Download size={14} />
+              HTML
+            </a>
           </Tooltip>
 
           <Tooltip title={t.tips.guide.title} description={t.tips.guide.desc} shortcut="?">

@@ -13,10 +13,12 @@
 2. **Decision-First Code Review** — Changes grouped by behavioral impact & risk (`contract`, `database`, `business_logic`, `agent_decision`, `new_stack_bridge`) with boilerplate collapsed and 1-click bulk-approvable. Includes **Stack Bridge** callouts (e.g., translating C# / EF Core idioms into Python / SQLAlchemy mental models), focused diff copy, and `cursor://file/...` deep links.
 3. **Regression Control & Evidence Pack** — Verification matrix covering both new requirements and Blast Radius regression checks, with Before/After browser screenshots (click-to-zoom lightbox), API responses, SQL query results, logs, living-documentation update proposals, and **1-click Markdown export** for Azure DevOps / PR descriptions.
 
-### Polished Human-in-the-Loop UX
-- **Reversible actions & Agent Queue Drawer (`Q`)**: Every question, "Explain simpler" request, review verdict, spec approval, or doc decision stays local and can be **edited, reset, or cancelled anytime** — with instant **Undo toasts** on quick clicks.
-- **Built-in Guide & Mini-Tutorial (`?`)**: 5-step interactive walkthrough, 1-click copyable Cursor prompt cheat sheet, and rich **hover documentation tooltips** on every button and control.
-- **Bilingual Web UI (`EN / RU`, English default)** + Dark/Light themes + Collapsible sidebar (`[`) + Keyboard shortcuts (`1`/`2`/`3`, `Q`, `[`, `?`, `Esc`).
+### Polished Human-in-the-Loop & Persistent Knowledge (`v0.3`)
+- **Diff Coverage Auditor**: Compares real `git diff` across `/repos/*` against agent review cards, flagging any omitted migration/config/source file with 1-click inline real git diff and "Ask agent" button.
+- **Living Service Cards & Cross-Session Glossary**: Persistent service passports (stacks, DB tables, dependencies, gotchas, local run commands, health URLs, recent PBIs) plus a workspace glossary where terms marked **Known ✓** are skipped by Cursor in future tasks.
+- **Local Services Health Check**: One-click loopback ping (`localhost` / `127.0.0.1`) showing live UP/DOWN status and latency for your local stack.
+- **Scratchpad & Activity Timeline (`N`) + Standalone HTML Evidence Pack**: Personal "Where did I leave off?" notes, activity timeline, Markdown export, and 1-click self-contained `.html` Evidence Pack with base64-embedded screenshots for Azure DevOps / QA.
+- **Reversible Actions & Agent Queue (`Q`) + Built-in Guide (`?`)**: Edit/reset/cancel any queued question or verdict, instant Undo toasts, hover documentation tooltips, custom DevOps/Jira domain URL templates, EN/RU UI switcher, Dark/Light themes, and responsive slide-over sidebar (`[`).
 
 > **Why zero LLM keys?** All intelligence stays inside your existing corporate Cursor / MCP setup (with your own Azure DevOps, DB, and codebase access). `devbrief-mcp` runs purely locally on `127.0.0.1` with local JSON + asset storage (`~/.devbrief/data`).
 
@@ -85,10 +87,11 @@ Opens `http://127.0.0.1:4310/?session=PBI-48210` with sample AS-IS/TO-BE diagram
 
 ## MCP Surface (Full Agent Control)
 
-### Tools (18)
+### Tools (22)
 - **Workspace & Sessions:** `devbrief_scan_workspace`, `devbrief_git_diff_summary`, `devbrief_create_session`, `devbrief_list_sessions`, `devbrief_get_session`, `devbrief_update_status`
+- **Persistent Knowledge:** `devbrief_get_workspace_knowledge`, `devbrief_upsert_service_card`, `devbrief_list_service_cards`
 - **Context Onboarding:** `devbrief_set_overview`, `devbrief_upsert_walkthrough`, `devbrief_upsert_glossary`, `devbrief_set_blast_radius`, `devbrief_upsert_open_questions`
-- **Decision-First Review:** `devbrief_publish_review`, `devbrief_resolve_review_card`
+- **Decision-First Review & Audit:** `devbrief_publish_review`, `devbrief_resolve_review_card`, `devbrief_audit_diff_coverage`
 - **Regression & Evidence:** `devbrief_set_verification_plan`, `devbrief_attach_evidence`, `devbrief_propose_doc_updates`
 - **Human ↔ Agent Sync:** `devbrief_get_human_feedback`, `devbrief_reply_to_feedback`
 

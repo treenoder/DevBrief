@@ -17,8 +17,8 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
-import type { DevBriefSession, GlossaryTerm, RiskLevel } from '../types';
-import type { Translations } from '../i18n';
+import type { DevBriefSession, GlossaryTerm, RiskLevel, WorkspaceGlossaryEntry } from '../types';
+import type { Lang, Translations } from '../i18n';
 import { api, buildCursorUri } from '../api';
 import { MermaidView } from './MermaidView';
 import { GlossaryText } from './GlossaryText';
@@ -26,11 +26,14 @@ import { Tooltip } from './Tooltip';
 
 interface OnboardingTabProps {
   session: DevBriefSession;
+  workspaceGlossary: WorkspaceGlossaryEntry[];
   theme: 'dark' | 'light';
+  lang: Lang;
   t: Translations;
   showTips: boolean;
   onToggleTips: () => void;
   onUpdate: (session: DevBriefSession) => void;
+  onWorkspaceGlossaryChange: (glossary: WorkspaceGlossaryEntry[]) => void;
   onNotify: (
     msg: string,
     tone?: 'info' | 'success' | 'warning',
@@ -47,11 +50,14 @@ const RISK_BADGE: Record<string, string> = {
 
 export const OnboardingTab: React.FC<OnboardingTabProps> = ({
   session,
+  workspaceGlossary,
   theme,
+  lang,
   t,
   showTips,
   onToggleTips,
   onUpdate,
+  onWorkspaceGlossaryChange,
   onNotify,
 }) => {
   const [diagramMode, setDiagramMode] = useState<'both' | 'asis' | 'tobe'>('both');
@@ -112,6 +118,33 @@ export const OnboardingTab: React.FC<OnboardingTabProps> = ({
     } finally {
       setBusy(false);
     }
+  };
+
+  const knownTermSet = new Set(
+    workspaceGlossary.filter((g) => g.knownByHuman).map((g) => g.term.toLowerCase())
+  );
+
+  const handleToggleKnownTerm = async (term: GlossaryTerm) => {
+    const currentlyKnown = knownTermSet.has(term.term.toLowerCase());
+    const res = await api.toggleGlossaryKnown({
+      term: term.term,
+      known: !currentlyKnown,
+      shortDef: term.shortDef,
+      beginnerExplanation: term.beginnerExplanation,
+      analogy: term.analogy,
+      whereUsed: term.whereUsed,
+    });
+    onWorkspaceGlossaryChange(res.glossary);
+    onNotify(
+      !currentlyKnown
+        ? lang === 'ru'
+          ? `Термин «${term.term}» отмечен как известный — агент не будет повторяться.`
+          : `"${term.term}" marked known — Cursor will skip re-explaining it.`
+        : lang === 'ru'
+          ? `Термин «${term.term}» снова в списке изучения.`
+          : `"${term.term}" unmarked as known.`,
+      'info'
+    );
   };
 
   const handleAskGlossary = async (term: GlossaryTerm) => {
@@ -1047,30 +1080,56 @@ export const OnboardingTab: React.FC<OnboardingTabProps> = ({
               const termFeedback = session.feedback.filter(
                 (f) => f.targetType === 'glossary' && f.targetId === g.term
               );
+              const isKnown = knownTermSet.has(g.term.toLowerCase());
               return (
                 <div
                   key={g.term}
                   style={{
                     padding: 12,
                     borderRadius: 'var(--radius-sm)',
-                    border: '1px solid var(--border)',
+                    border: `1px solid ${isKnown ? 'var(--green)' : 'var(--border)'}`,
                     background: 'var(--bg-elevated)',
+                    opacity: isKnown ? 0.78 : 1,
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                     <strong style={{ color: 'var(--cyan)' }}>{g.term}</strong>
-                    <Tooltip
-                      title={t.tips.glossarySimpler.title}
-                      description={t.tips.glossarySimpler.desc}
-                    >
-                      <button
-                        className="btn btn-sm"
-                        disabled={busy}
-                        onClick={() => handleAskGlossary(g)}
+                    <div style={{ display: 'flex', gap: 4 }}>
+                      <Tooltip
+                        title={lang === 'ru' ? 'Я уже знаю этот термин' : 'I already know this term'}
+                        description={
+                          lang === 'ru'
+                            ? 'Сохраняется на уровне всей монорепы — в следующих PBI Cursor не будет заново объяснять базовые термины.'
+                            : 'Saved across all PBIs — Cursor reads knownTerms via MCP and skips re-explaining basics.'
+                        }
                       >
-                        {t.simplerBtn}
-                      </button>
-                    </Tooltip>
+                        <button
+                          className={`btn btn-sm ${isKnown ? 'btn-success' : ''}`}
+                          onClick={() => handleToggleKnownTerm(g)}
+                        >
+                          <CheckCircle2 size={11} />
+                          {isKnown
+                            ? lang === 'ru'
+                              ? 'Знаю ✓'
+                              : 'Known ✓'
+                            : lang === 'ru'
+                              ? 'Знаю'
+                              : 'Know it'}
+                        </button>
+                      </Tooltip>
+                      <Tooltip
+                        title={t.tips.glossarySimpler.title}
+                        description={t.tips.glossarySimpler.desc}
+                      >
+                        <button
+                          className="btn btn-sm"
+                          disabled={busy}
+                          onClick={() => handleAskGlossary(g)}
+                        >
+                          {t.simplerBtn}
+                        </button>
+                      </Tooltip>
+                    </div>
                   </div>
                   <div style={{ fontSize: 13, marginTop: 4 }}>{g.beginnerExplanation}</div>
                   {g.analogy && (
