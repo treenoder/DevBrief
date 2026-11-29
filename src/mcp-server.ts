@@ -19,7 +19,7 @@ import type {
 } from './types.js';
 
 const codeRefSchema = z.object({
-  path: z.string().describe('Absolute path or path relative to monorepo root (e.g. repos/orders-api/src/Handler.cs)'),
+  path: z.string().describe('Absolute path or path relative to workspace root (e.g. services/api/src/handler.ts)'),
   startLine: z.number().int().positive().optional(),
   endLine: z.number().int().positive().optional(),
   symbol: z.string().optional().describe('Function, class, or endpoint name'),
@@ -77,9 +77,9 @@ export function createDevBriefMcpServer(options: McpServerOptions): McpServer {
 
   server.tool(
     'devbrief_scan_workspace',
-    'Scan a monorepo root directory (docs/specs in root and service repos inside /repos/*) to inspect stacks, git branches, and dirty files.',
+    'Scan a workspace directory (docs/specs and any nested service repositories) to inspect stacks, git branches, and dirty files.',
     {
-      workspacePath: z.string().describe('Absolute path to the monorepo root directory'),
+      workspacePath: z.string().describe('Absolute path to the workspace or repository root'),
     },
     async ({ workspacePath }) => {
       const scan = scanMonorepoWorkspace(workspacePath);
@@ -89,10 +89,10 @@ export function createDevBriefMcpServer(options: McpServerOptions): McpServer {
 
   server.tool(
     'devbrief_git_diff_summary',
-    'Get concise git diff --stat and untracked files across the monorepo or a specific repo inside /repos/*.',
+    'Get concise git diff --stat and untracked files across the workspace or a specific nested repository.',
     {
-      workspacePath: z.string().describe('Absolute path to the monorepo root directory'),
-      repoName: z.string().optional().describe('Optional repo folder name inside /repos/'),
+      workspacePath: z.string().describe('Absolute path to the workspace root directory'),
+      repoName: z.string().optional().describe('Optional nested repo or service folder name'),
     },
     async ({ workspacePath, repoName }) => {
       const diffs = getWorkspaceGitDiffSummary(workspacePath, repoName);
@@ -102,18 +102,18 @@ export function createDevBriefMcpServer(options: McpServerOptions): McpServer {
 
   server.tool(
     'devbrief_create_session',
-    'Create (or update metadata of) a DevBrief session for a PBI / task. Returns the sessionId and live Web UI URL.',
+    'Create (or update metadata of) a DevBrief session for a task or ticket. Returns the sessionId and live Web UI URL.',
     {
-      sessionId: z.string().optional().describe('Optional stable ID such as PBI-12345'),
-      title: z.string().describe('Short clear title of the PBI or feature'),
-      pbiId: z.string().optional().describe('Work item / ticket ID (e.g. PBI-12345, PROJ-42)'),
+      sessionId: z.string().optional().describe('Optional stable ID such as TASK-1042 or PROJ-123'),
+      title: z.string().describe('Short clear title of the task or feature'),
+      pbiId: z.string().optional().describe('Ticket / issue ID (e.g. TASK-1042, PROJ-123)'),
       pbiUrl: z
         .string()
         .optional()
         .describe(
-          'Optional direct URL to the work item on any domain/subdomain (custom Azure DevOps Server, dev.azure.com, Jira, GitHub, etc.). If omitted, auto-generated from the user workItemUrlTemplate config when available.'
+          'Optional direct URL to the issue/ticket on any tracker domain (Jira, Linear, GitHub, GitLab, Azure DevOps, etc.). If omitted, auto-generated from the user workItemUrlTemplate config when available.'
         ),
-      workspacePath: z.string().optional().describe('Absolute path to monorepo root (used for Cursor deep links)'),
+      workspacePath: z.string().optional().describe('Absolute path to workspace root (used for editor deep links and diff auditing)'),
       phase: phaseSchema.optional().default('onboarding'),
       agentActivity: z.string().optional().describe('Current live status shown in the UI banner'),
     },
@@ -253,11 +253,11 @@ export function createDevBriefMcpServer(options: McpServerOptions): McpServer {
       sessionId: z.string(),
       tldr: z.string().describe('2-4 sentence plain-language summary of the task'),
       businessGoal: z.string().describe('Why the business/user needs this change'),
-      whyNow: z.string().optional().describe('Context or trigger for this PBI'),
+      whyNow: z.string().optional().describe('Context or trigger for this task'),
       affectedServices: z.array(z.string()).default([]),
       relevantDocs: z.array(codeRefSchema).default([]),
       asIsMermaid: z.string().optional().describe('Valid Mermaid diagram (flowchart LR/TD or sequenceDiagram) showing current system behavior'),
-      toBeMermaid: z.string().optional().describe('Valid Mermaid diagram showing target behavior after this PBI'),
+      toBeMermaid: z.string().optional().describe('Valid Mermaid diagram showing target behavior after this task'),
     },
     async (args) => {
       const updated = store.updateSession(args.sessionId, (s) => {
@@ -343,7 +343,7 @@ export function createDevBriefMcpServer(options: McpServerOptions): McpServer {
           term: z.string(),
           shortDef: z.string().describe('One-line definition for quick tooltip/preview'),
           beginnerExplanation: z.string().describe('Plain-language explanation with concrete context from this project'),
-          analogy: z.string().optional().describe('Simple real-world or Python-developer analogy'),
+          analogy: z.string().optional().describe('Simple real-world or cross-stack analogy'),
           whereUsed: z.string().optional(),
           codeRef: codeRefSchema.optional(),
         })
@@ -412,7 +412,7 @@ export function createDevBriefMcpServer(options: McpServerOptions): McpServer {
 
   server.tool(
     'devbrief_upsert_open_questions',
-    'Publish ambiguities, edge cases, or assumptions from the PBI that need human confirmation before or during implementation.',
+    'Publish ambiguities, edge cases, or assumptions from the task that need human confirmation before or during implementation.',
     {
       sessionId: z.string(),
       questions: z.array(
@@ -470,7 +470,7 @@ export function createDevBriefMcpServer(options: McpServerOptions): McpServer {
           ]),
           risk: riskSchema,
           service: z.string().optional(),
-          stack: z.string().optional().describe('e.g. C# / .NET, Python, SQL, React'),
+          stack: z.string().optional().describe('e.g. TypeScript, Go, Rust, SQL, React'),
           summary: z.string(),
           beforeBehavior: z.string().optional(),
           afterBehavior: z.string(),
@@ -478,7 +478,7 @@ export function createDevBriefMcpServer(options: McpServerOptions): McpServer {
           stackBridgeNote: z
             .string()
             .optional()
-            .describe('Helpful mental-model translation for an unfamiliar stack (e.g. explaining C# DI/EF Core/Records in Python terms)'),
+            .describe('Helpful mental-model translation when touching an unfamiliar language or framework'),
           diffs: z
             .array(
               z.object({
@@ -697,7 +697,7 @@ export function createDevBriefMcpServer(options: McpServerOptions): McpServer {
 
   server.tool(
     'devbrief_propose_doc_updates',
-    'Propose living-documentation updates to root docs/specs or service cards so team knowledge stays accurate after this PBI.',
+    'Propose living-documentation updates to workspace docs/specs or service cards so team knowledge stays accurate after this task.',
     {
       sessionId: z.string(),
       proposals: z.array(
@@ -835,7 +835,7 @@ export function createDevBriefMcpServer(options: McpServerOptions): McpServer {
 
   server.tool(
     'devbrief_get_workspace_knowledge',
-    'Read persistent knowledge across PBIs: all saved Service Cards (architecture, DB tables, gotchas, local run commands) and Workspace Glossary split into knownByHuman (skip re-explaining) vs unknownTerms (explain simply). Call this at Phase 0 before onboarding!',
+    'Read persistent knowledge across tasks: all saved Service Cards (architecture, DB tables, gotchas, local run commands) and Workspace Glossary split into knownByHuman (skip re-explaining) vs unknownTerms (explain simply). Call this at Phase 0 before onboarding!',
     {},
     async () => {
       const services = store.listServiceCards();
@@ -850,11 +850,11 @@ export function createDevBriefMcpServer(options: McpServerOptions): McpServer {
 
   server.tool(
     'devbrief_upsert_service_card',
-    'Create or update a persistent Service Card (living passport for a service in /repos/*) with purpose, stacks, DB tables, dependencies, gotchas, local run command, and health URL.',
+    'Create or update a persistent Service Card (living passport for a service/module) with purpose, stacks, DB tables, dependencies, gotchas, local run command, and health URL.',
     {
       id: z.string().optional(),
       name: z.string(),
-      repoPath: z.string().describe('e.g. repos/settlement-api'),
+      repoPath: z.string().describe('Relative path to the service or module (e.g. services/api-gateway)'),
       stacks: z.array(z.string()).default([]),
       purpose: z.string(),
       keyFlows: z.array(z.string()).default([]),
@@ -863,9 +863,9 @@ export function createDevBriefMcpServer(options: McpServerOptions): McpServer {
       usedBy: z.array(z.string()).default([]),
       gotchas: z.array(z.string()).default([]),
       localRunCommand: z.string().optional(),
-      healthUrl: z.string().optional().describe('Local loopback health URL, e.g. http://127.0.0.1:5050/health'),
+      healthUrl: z.string().optional().describe('Local loopback health URL, e.g. http://127.0.0.1:4000/health'),
       ownerTeam: z.string().optional(),
-      linkSessionId: z.string().optional().describe('Optional PBI sessionId that touched this service'),
+      linkSessionId: z.string().optional().describe('Optional task sessionId that touched this service'),
     },
     async (args) => {
       const card = store.upsertServiceCard(args);
@@ -876,7 +876,7 @@ export function createDevBriefMcpServer(options: McpServerOptions): McpServer {
 
   server.tool(
     'devbrief_list_service_cards',
-    'List all persistent Service Cards saved across PBIs.',
+    'List all persistent Service Cards saved across tasks.',
     {},
     async () => {
       return okJson({ serviceCards: store.listServiceCards() });
@@ -902,29 +902,29 @@ export function createDevBriefMcpServer(options: McpServerOptions): McpServer {
   // =========================================================================
 
   server.prompt(
-    'start-pbi-onboarding',
-    'Investigate a PBI across the monorepo, root docs, Azure DevOps, and DBs, then publish an incremental beginner-friendly briefing in DevBrief.',
+    'start-task-onboarding',
+    'Investigate a task/ticket across the workspace, docs, issue tracker, and DBs, then publish an incremental beginner-friendly briefing in DevBrief.',
     {
-      pbiRef: z.string().describe('PBI number, URL, or task description'),
-      workspacePath: z.string().optional().describe('Absolute path to monorepo root'),
+      taskRef: z.string().describe('Ticket ID, URL, or task description'),
+      workspacePath: z.string().optional().describe('Absolute path to workspace root'),
     },
-    async ({ pbiRef, workspacePath }) => ({
+    async ({ taskRef, workspacePath }) => ({
       messages: [
         {
           role: 'user',
           content: {
             type: 'text',
             text: [
-              `Start a DevBrief Phase-0 Context Onboarding for: ${pbiRef}`,
-              workspacePath ? `Monorepo root: ${workspacePath}` : '',
+              `Start a DevBrief Phase-0 Context Onboarding for: ${taskRef}`,
+              workspacePath ? `Workspace root: ${workspacePath}` : '',
               '',
               'Follow this exact protocol:',
-              '1. Read the PBI details (from Azure DevOps MCP if available) and call devbrief_scan_workspace to map root docs/specs and /repos/* services.',
-              '2. Call devbrief_create_session with a clear sessionId (e.g. PBI-12345), workspacePath, and agentActivity="Investigating context...".',
-              '3. Read relevant root specs/docs and inspect the impacted services (and DB schema/data via DB MCP if helpful).',
-              '4. Call devbrief_set_overview with a 1-screen TL;DR, business goal, affected services, relevant root docs, and valid Mermaid AS-IS and TO-BE diagrams.',
-              '5. Call devbrief_upsert_walkthrough with 4-7 bite-sized ordered steps. Write simpleExplanation like teaching a smart beginner (cause -> effect, zero assumed memory). Put deep code details in technicalDetails and attach codeRefs.',
-              '6. Call devbrief_upsert_glossary for every non-obvious domain or stack term (include Python analogies for C#/.NET concepts).',
+              '1. Call devbrief_get_workspace_knowledge to load existing Service Cards and knownTerms, then call devbrief_scan_workspace to map docs and services.',
+              '2. Read the ticket details (from your issue tracker MCP if available), relevant workspace docs, and impacted services.',
+              '3. Call devbrief_create_session with a clear sessionId (e.g. TASK-1042), workspacePath, and agentActivity="Investigating context...".',
+              '4. Call devbrief_set_overview with a 1-screen TL;DR, business goal, affected services, relevant docs, and valid Mermaid AS-IS and TO-BE diagrams.',
+              '5. Call devbrief_upsert_walkthrough with 4-7 bite-sized ordered steps. Write simpleExplanation like onboarding a smart newcomer (cause -> effect, zero assumed memory). Put deep code details in technicalDetails and attach codeRefs.',
+              '6. Call devbrief_upsert_glossary for new non-obvious domain or stack terms (skip knownTerms).',
               '7. Call devbrief_set_blast_radius listing neighboring services/tables/APIs that could regress and explicit invariants that MUST NOT break.',
               '8. Call devbrief_upsert_open_questions for any ambiguities or assumptions.',
               '9. Clear agentActivity with devbrief_update_status, give me the DevBrief UI link, and WAIT for my review/approval before editing code.',
@@ -951,13 +951,13 @@ export function createDevBriefMcpServer(options: McpServerOptions): McpServer {
             type: 'text',
             text: [
               `Prepare a Decision-First Code Review in DevBrief for session "${sessionId}".`,
-              '1. Inspect git diffs across the modified repos (you can use devbrief_git_diff_summary + git diff).',
+              '1. Inspect git diffs across the modified repos (use devbrief_git_diff_summary + git diff).',
               '2. Group changes by behavioral meaning & risk — NOT alphabetically by file:',
               '   - contract / database / security (critical/high)',
               '   - business_logic & agent_decision (explicitly explain every assumption or trade-off you chose)',
-              '   - new_stack_bridge (for C# or unfamiliar stacks, include stackBridgeNote translating idioms to Python mental models)',
+              '   - new_stack_bridge (for unfamiliar languages/frameworks, include stackBridgeNote translating idioms to a familiar stack)',
               '   - boilerplate (low risk, concise summary so the human can skip reading it)',
-              '3. Call devbrief_publish_review with focused diff snippets and Before -> After behavior summaries.',
+              '3. Call devbrief_publish_review with focused diff snippets and Before -> After behavior summaries, then verify coverage via devbrief_audit_diff_coverage.',
               '4. Return the DevBrief Review UI URL and highlight the top 3 items I should inspect first.',
             ].join('\n'),
           },
@@ -982,11 +982,11 @@ export function createDevBriefMcpServer(options: McpServerOptions): McpServer {
               `Build the Verification & Regression Evidence Pack in DevBrief for session "${sessionId}".`,
               '1. Read the session via devbrief_get_session to review approved invariants and blastRadius.',
               '2. Call devbrief_set_verification_plan (with setPhaseToVerification=true) covering:',
-              '   - Happy path + edge cases of the new PBI (kind: feature / edge_case)',
+              '   - Happy path + edge cases of the new feature (kind: feature / edge_case)',
               '   - At least 2-3 regression checks linked to blastRadius items (kind: regression)',
-              '   - Real DB state verification (kind: db_check)',
-              '3. Run the services locally, execute browser/API/DB checks, and attach concrete proofs via devbrief_attach_evidence (screenshots, API JSON, SQL output, logs).',
-              '4. Call devbrief_propose_doc_updates for any root specs/docs that should be updated to reflect the new system behavior.',
+              '   - Real DB / API state verification (kind: db_check)',
+              '3. Run the services locally, execute browser/API/DB checks, and attach concrete proofs via devbrief_attach_evidence (screenshots, API JSON, query output, logs).',
+              '4. Call devbrief_propose_doc_updates and devbrief_upsert_service_card to keep living documentation and Service Cards accurate.',
               '5. Return the DevBrief Verification UI URL.',
             ].join('\n'),
           },

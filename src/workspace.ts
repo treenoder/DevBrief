@@ -232,28 +232,32 @@ function normalizeRelPath(p: string): string {
   return p.replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\/+/, '').trim();
 }
 
+const NESTED_REPO_CONTAINERS = ['repos', 'services', 'packages', 'apps'];
+
 function collectGitTargets(absRoot: string): { dir: string; prefix: string; repoName: string }[] {
   const targets: { dir: string; prefix: string; repoName: string }[] = [];
-  const reposDir = path.join(absRoot, 'repos');
+  const seen = new Set<string>();
 
-  if (fs.existsSync(reposDir) && fs.statSync(reposDir).isDirectory()) {
-    if (fs.existsSync(path.join(absRoot, '.git'))) {
-      targets.push({ dir: absRoot, prefix: '', repoName: 'root' });
-    }
-    for (const entry of fs.readdirSync(reposDir, { withFileTypes: true })) {
-      if (entry.isDirectory() && !IGNORE_DIRS.has(entry.name)) {
-        const subDir = path.join(reposDir, entry.name);
-        if (fs.existsSync(path.join(subDir, '.git'))) {
-          targets.push({
-            dir: subDir,
-            prefix: `repos/${entry.name}/`,
-            repoName: `repos/${entry.name}`,
-          });
-        }
+  if (fs.existsSync(path.join(absRoot, '.git'))) {
+    targets.push({ dir: absRoot, prefix: '', repoName: path.basename(absRoot) });
+    seen.add(absRoot.toLowerCase());
+  }
+
+  for (const container of NESTED_REPO_CONTAINERS) {
+    const containerDir = path.join(absRoot, container);
+    if (!fs.existsSync(containerDir) || !fs.statSync(containerDir).isDirectory()) continue;
+    for (const entry of fs.readdirSync(containerDir, { withFileTypes: true })) {
+      if (!entry.isDirectory() || IGNORE_DIRS.has(entry.name)) continue;
+      const subDir = path.join(containerDir, entry.name);
+      if (fs.existsSync(path.join(subDir, '.git')) && !seen.has(subDir.toLowerCase())) {
+        seen.add(subDir.toLowerCase());
+        targets.push({
+          dir: subDir,
+          prefix: `${container}/${entry.name}/`,
+          repoName: `${container}/${entry.name}`,
+        });
       }
     }
-  } else if (fs.existsSync(path.join(absRoot, '.git'))) {
-    targets.push({ dir: absRoot, prefix: '', repoName: path.basename(absRoot) });
   }
 
   return targets;
@@ -282,7 +286,7 @@ export function computeGitDiffCoverage(
     return {
       workspacePath: absRoot,
       available: false,
-      reason: 'No git repositories found in workspace root or /repos/*.',
+      reason: 'No git repositories found in the workspace directory.',
       totalChangedFiles: 0,
       coveredCount: 0,
       uncoveredCount: 0,

@@ -193,8 +193,8 @@ export const Header: React.FC<HeaderProps> = ({
                   title={lang === 'ru' ? 'Настроить домен трекера' : 'Configure Tracker Domain'}
                   description={
                     lang === 'ru'
-                      ? 'Задай свой корпоративный домен/шаблон URL для DevOps/Jira (с {id} или {num}) или прямую ссылку на эту задачу.'
-                      : 'Configure your company DevOps/Jira domain template (using {id} or {num}) or override the URL for this session.'
+                      ? 'Задай свой домен/шаблон URL трекера задач (с {id} или {num}) или прямую ссылку на эту задачу.'
+                      : 'Configure your issue tracker URL template (using {id} or {num}) or override the URL for this session.'
                   }
                 >
                   <button
@@ -209,11 +209,11 @@ export const Header: React.FC<HeaderProps> = ({
               </span>
             ) : (
               <Tooltip
-                title={lang === 'ru' ? 'Привязать домен DevOps / трекера' : 'Link DevOps / Tracker URL'}
+                title={lang === 'ru' ? 'Привязать ссылку трекера задач' : 'Link Issue Tracker URL'}
                 description={
                   lang === 'ru'
-                    ? 'Укажи шаблон корпоративного домена (например https://devops.mycompany.com/Org/Proj/_workitems/edit/{num}) один раз — ссылки появятся для всех PBI автоматически.'
-                    : 'Set your company DevOps/Jira URL template once (e.g. https://devops.company.com/Org/Proj/_workitems/edit/{num}) to auto-link all sessions.'
+                    ? 'Укажи шаблон URL вашего трекера один раз (например https://tracker.example.com/issues/{id}) — ссылки появятся для всех задач автоматически.'
+                    : 'Set your issue tracker URL template once (e.g. https://tracker.example.com/issues/{id}) to auto-link all sessions.'
                 }
               >
                 <button
@@ -222,7 +222,7 @@ export const Header: React.FC<HeaderProps> = ({
                   onClick={openTrackerSettings}
                 >
                   <Link2 size={11} />
-                  {lang === 'ru' ? 'Настроить ссылку DevOps / трекера' : 'Set DevOps / Tracker URL'}
+                  {lang === 'ru' ? 'Настроить ссылку трекера' : 'Set Tracker URL'}
                 </button>
               </Tooltip>
             )}
@@ -297,7 +297,7 @@ export const Header: React.FC<HeaderProps> = ({
             description={
               lang === 'ru'
                 ? 'Личный блокнот по задаче + хронология событий, чтобы мгновенно вспомнить «где я остановился».'
-                : 'Personal PBI notes + recent activity timeline so you can resume context in seconds.'
+                : 'Personal task notes + recent activity timeline so you can resume context in seconds.'
             }
             shortcut="N"
           >
@@ -318,8 +318,8 @@ export const Header: React.FC<HeaderProps> = ({
             title={lang === 'ru' ? 'Скачать автономный HTML-отчёт' : 'Download Standalone HTML Pack'}
             description={
               lang === 'ru'
-                ? 'Сохраняет один самодостаточный .html файл со встроенными скриншотами, SQL и ревью — удобно прикрепить к PBI в Azure DevOps или скинуть QA.'
-                : 'Downloads one self-contained .html file with base64-embedded screenshots, SQL proofs, and review cards — ideal for attaching to Azure DevOps or sharing with QA.'
+                ? 'Сохраняет один самодостаточный .html файл со встроенными скриншотами, проверками и ревью — удобно прикрепить к тикету или скинуть QA.'
+                : 'Downloads one self-contained .html file with base64-embedded screenshots, verification proofs, and review cards — ideal for attaching to issues or sharing with QA.'
             }
           >
             <a className="btn" href={exportHtmlUrl(session.id)} download>
@@ -426,13 +426,13 @@ export const Header: React.FC<HeaderProps> = ({
                   <Link2 size={17} color="var(--accent)" />
                   <h2 style={{ margin: 0, fontSize: 16 }}>
                     {lang === 'ru'
-                      ? 'Ссылка на задачу (свой домен DevOps / Jira)'
-                      : 'Work Item Link (Custom DevOps / Tracker Domain)'}
+                      ? 'Ссылка на задачу (настройка трекера)'
+                      : 'Issue Tracker Link Settings'}
                   </h2>
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 3 }}>
                   {lang === 'ru'
-                    ? 'Шаблон сохраняется локально в ~/.devbrief/data/config.json и работает для всех PBI.'
+                    ? 'Шаблон сохраняется локально в ~/.devbrief/data/config.json и применяется ко всем задачам.'
                     : 'Template is saved locally in ~/.devbrief/data/config.json and applies to all sessions.'}
                 </div>
               </div>
@@ -445,19 +445,19 @@ export const Header: React.FC<HeaderProps> = ({
               <div>
                 <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
                   {lang === 'ru'
-                    ? 'Глобальный шаблон URL (поддерживает {num} — только цифры и {id} — полный ID)'
-                    : 'Global URL template (supports {num} for digits only and {id} for full ticket ID)'}
+                    ? 'Глобальный шаблон URL (поддерживает {id} — полный ID и {num} — только цифры)'
+                    : 'Global URL template (supports {id} for full ticket ID and {num} for digits only)'}
                 </label>
                 <input
                   className="input"
-                  placeholder="https://devops.mycompany.com/Collection/Project/_workitems/edit/{num}"
+                  placeholder="https://tracker.example.com/issues/{id}"
                   value={tplInput}
                   onChange={(e) => setTplInput(e.target.value)}
                 />
                 <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 5 }}>
                   {lang === 'ru'
-                    ? 'Примеры: https://tfs.corp.local/Default/App/_workitems/edit/{num}  •  https://jira.corp.com/browse/{id}'
-                    : 'Examples: https://tfs.corp.local/Default/App/_workitems/edit/{num}  •  https://jira.corp.com/browse/{id}'}
+                    ? 'Примеры: https://jira.example.com/browse/{id}  •  https://github.com/org/repo/issues/{num}'
+                    : 'Examples: https://jira.example.com/browse/{id}  •  https://github.com/org/repo/issues/{num}'}
                 </div>
               </div>
 
@@ -469,7 +469,7 @@ export const Header: React.FC<HeaderProps> = ({
                 </label>
                 <input
                   className="input"
-                  placeholder={lang === 'ru' ? 'Например: Corp DevOps или Jira' : 'e.g. Corp DevOps or Jira'}
+                  placeholder={lang === 'ru' ? 'Например: Jira, Linear, GitHub' : 'e.g. Jira, Linear, GitHub'}
                   value={labelInput}
                   onChange={(e) => setLabelInput(e.target.value)}
                 />

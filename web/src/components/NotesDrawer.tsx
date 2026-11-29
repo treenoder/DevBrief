@@ -78,7 +78,7 @@ export const NotesDrawer: React.FC<NotesDrawerProps> = ({
             <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
               {isRu
                 ? 'Личный блокнот по задаче + история последних событий, чтобы быстро вернуться в контекст.'
-                : 'Personal notes for this PBI + recent activity log for instant context switching.'}
+                : 'Personal notes for this task + recent activity log for instant context switching.'}
             </div>
           </div>
           <button className="btn btn-sm" onClick={onClose} aria-label="Close">

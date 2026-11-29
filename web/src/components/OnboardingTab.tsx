@@ -1099,8 +1099,8 @@ export const OnboardingTab: React.FC<OnboardingTabProps> = ({
                         title={lang === 'ru' ? 'Я уже знаю этот термин' : 'I already know this term'}
                         description={
                           lang === 'ru'
-                            ? 'Сохраняется на уровне всей монорепы — в следующих PBI Cursor не будет заново объяснять базовые термины.'
-                            : 'Saved across all PBIs — Cursor reads knownTerms via MCP and skips re-explaining basics.'
+                            ? 'Сохраняется на уровне всего рабочего пространства — в следующих задачах агент не будет заново объяснять базовые термины.'
+                            : 'Saved across all tasks — agents read knownTerms via MCP and skip re-explaining basics.'
                         }
                       >
                         <button

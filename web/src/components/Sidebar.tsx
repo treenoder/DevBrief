@@ -114,7 +114,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               style={{ justifyContent: 'center' }}
               onClick={() => onModeChange('sessions')}
             >
-              <FolderKanban size={12} /> {lang === 'ru' ? 'Задачи' : 'PBIs'} ({sessions.length})
+              <FolderKanban size={12} /> {lang === 'ru' ? 'Задачи' : 'Tasks'} ({sessions.length})
             </button>
             <button
               className={`btn btn-sm ${appMode === 'knowledge' ? 'btn-primary' : ''}`}

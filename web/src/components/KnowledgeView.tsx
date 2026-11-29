@@ -192,8 +192,8 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
             </div>
             <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 4 }}>
               {isRu
-                ? 'Постоянная память между PBI: Cursor читает паспорта сервисов и известные тебе термины через devbrief_get_workspace_knowledge.'
-                : 'Persistent memory across PBIs: Cursor reads these Service Cards and your known terms via devbrief_get_workspace_knowledge.'}
+                ? 'Постоянная память между задачами: агент читает паспорта сервисов и известные тебе термины через devbrief_get_workspace_knowledge.'
+                : 'Persistent memory across tasks: agents read these Service Cards and your known terms via devbrief_get_workspace_knowledge.'}
             </div>
           </div>
 
@@ -320,7 +320,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
                     />
                     <input
                       className="input"
-                      placeholder="Repo path (e.g. repos/orders-api)"
+                      placeholder="Repo/module path (e.g. services/orders-api)"
                       value={newSvcRepo}
                       onChange={(e) => setNewSvcRepo(e.target.value)}
                     />
@@ -328,7 +328,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
                   <div className="grid-2">
                     <input
                       className="input"
-                      placeholder="Stacks (comma-separated, e.g. C#, EF Core, Postgres)"
+                      placeholder="Stacks (comma-separated, e.g. TypeScript, Go, Postgres)"
                       value={newSvcStacks}
                       onChange={(e) => setNewSvcStacks(e.target.value)}
                     />
@@ -516,7 +516,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
                         {svc.recentSessionIds.length > 0 && (
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                             <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                              {isRu ? 'Недавние PBI:' : 'Recent PBIs:'}
+                              {isRu ? 'Недавние задачи:' : 'Recent tasks:'}
                             </span>
                             {svc.recentSessionIds.map((sid) => (
                               <button
@@ -563,8 +563,8 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
                             title={isRu ? 'Отметить термин освоенным' : 'Mark term as known'}
                             description={
                               isRu
-                                ? 'Cursor видит этот флаг через MCP и перестаёт заново объяснять тебе этот термин в будущих PBI.'
-                                : 'Cursor reads this via MCP and skips re-explaining terms you already know in future PBIs.'
+                                ? 'Агент видит этот флаг через MCP и перестаёт заново объяснять тебе этот термин в будущих задачах.'
+                                : 'Agents read this via MCP and skip re-explaining terms you already know in future tasks.'
                             }
                           >
                             <button

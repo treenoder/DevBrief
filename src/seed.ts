@@ -4,280 +4,282 @@ import type { DevBriefSession } from './types.js';
 const DEMO_BEFORE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="840" height="440" viewBox="0 0 840 440">
   <rect width="840" height="440" fill="#0f172a"/>
   <rect x="24" y="20" width="792" height="52" rx="10" fill="#1e293b"/>
-  <text x="44" y="52" fill="#e2e8f0" font-family="Segoe UI, sans-serif" font-size="18" font-weight="600">Billing Portal — Invoice #INV-88412 (BEFORE)</text>
+  <text x="44" y="52" fill="#e2e8f0" font-family="Segoe UI, sans-serif" font-size="18" font-weight="600">Webhook Console — Endpoint #WH-204 (BEFORE)</text>
   <rect x="24" y="92" width="792" height="320" rx="12" fill="#111827" stroke="#334155"/>
-  <text x="48" y="136" fill="#94a3b8" font-family="Segoe UI, sans-serif" font-size="14">Status: FAILED_PAYMENT</text>
-  <text x="48" y="172" fill="#f8fafc" font-family="Segoe UI, sans-serif" font-size="20" font-weight="600">Subtotal: $1,250.00  |  Partial Credit: Not Supported</text>
+  <text x="48" y="136" fill="#94a3b8" font-family="Segoe UI, sans-serif" font-size="14">Delivery Status: DROPPED_ON_TIMEOUT</text>
+  <text x="48" y="172" fill="#f8fafc" font-family="Segoe UI, sans-serif" font-size="20" font-weight="600">Burst: 450 req/min  |  Rate Limit: None  |  DLQ: Not Supported</text>
   <rect x="48" y="210" width="240" height="44" rx="8" fill="#334155"/>
-  <text x="72" y="238" fill="#94a3b8" font-family="Segoe UI, sans-serif" font-size="15">Retry Full Payment Only</text>
+  <text x="72" y="238" fill="#94a3b8" font-family="Segoe UI, sans-serif" font-size="15">Manual Resend Unavailable</text>
   <rect x="48" y="286" width="740" height="92" rx="8" fill="#1f2937" stroke="#ef4444" stroke-dasharray="4 4"/>
-  <text x="68" y="324" fill="#fca5a5" font-family="Segoe UI, sans-serif" font-size="15">Legacy Behavior: Python Billing Worker rejects partial credit memos</text>
-  <text x="68" y="352" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="13">Error: CreditAmountMustMatchInvoiceTotal (HTTP 422)</text>
+  <text x="68" y="324" fill="#fca5a5" font-family="Segoe UI, sans-serif" font-size="15">Previous Behavior: Direct synchronous POST fails under target 429 spikes</text>
+  <text x="68" y="352" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="13">Error: UpstreamRateLimitExceeded (HTTP 429) — event permanently lost</text>
 </svg>`;
 
 const DEMO_AFTER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="840" height="440" viewBox="0 0 840 440">
   <rect width="840" height="440" fill="#0f172a"/>
   <rect x="24" y="20" width="792" height="52" rx="10" fill="#1e293b"/>
-  <text x="44" y="52" fill="#e2e8f0" font-family="Segoe UI, sans-serif" font-size="18" font-weight="600">Billing Portal — Invoice #INV-88412 (AFTER PBI-48210)</text>
+  <text x="44" y="52" fill="#e2e8f0" font-family="Segoe UI, sans-serif" font-size="18" font-weight="600">Webhook Console — Endpoint #WH-204 (AFTER TASK-1042)</text>
   <rect x="24" y="92" width="792" height="320" rx="12" fill="#111827" stroke="#22c55e"/>
-  <rect x="48" y="114" width="184" height="30" rx="15" fill="#14532d"/>
-  <text x="64" y="134" fill="#86efac" font-family="Segoe UI, sans-serif" font-size="13" font-weight="600">PARTIALLY_CREDITED</text>
-  <text x="48" y="180" fill="#f8fafc" font-family="Segoe UI, sans-serif" font-size="20" font-weight="600">Total: $1,250.00  |  Credit Applied: -$300.00  |  Balance Due: $950.00</text>
+  <rect x="48" y="114" width="196" height="30" rx="15" fill="#14532d"/>
+  <text x="64" y="134" fill="#86efac" font-family="Segoe UI, sans-serif" font-size="13" font-weight="600">QUEUED_WITH_BACKOFF</text>
+  <text x="48" y="180" fill="#f8fafc" font-family="Segoe UI, sans-serif" font-size="20" font-weight="600">Rate Limit: 60/min  |  Retries: 3/5  |  Dead-Letter Queue: Enabled</text>
   <rect x="48" y="212" width="220" height="44" rx="8" fill="#2563eb"/>
-  <text x="72" y="239" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="15" font-weight="600">Apply Partial Credit</text>
+  <text x="72" y="239" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="15" font-weight="600">Replay Failed Events</text>
   <rect x="48" y="286" width="740" height="92" rx="8" fill="#052e16" stroke="#22c55e"/>
-  <text x="68" y="322" fill="#86efac" font-family="Segoe UI, sans-serif" font-size="15">Verified: C# Settlement API emitted CreditAppliedEvent -&gt; Python Ledger synced</text>
-  <text x="68" y="350" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="13">HTTP 200 OK • Ledger row id=991042 • Outbox processed in 42ms</text>
+  <text x="68" y="322" fill="#86efac" font-family="Segoe UI, sans-serif" font-size="15">Verified: Go Webhook Worker throttled bursts and persisted exhausted events to DLQ</text>
+  <text x="68" y="350" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="13">HTTP 202 Accepted • Delivery id=dlv_99104 • Replay succeeded in 38ms</text>
 </svg>`;
 
 export function seedDemoSession(store: SessionStore, workspacePath?: string): DevBriefSession {
-  const sessionId = 'PBI-48210';
+  const sessionId = 'TASK-1042';
   const now = new Date().toISOString();
 
-  const beforeImg = store.saveAssetBuffer(sessionId, 'invoice-before', '.svg', DEMO_BEFORE_SVG);
-  const afterImg = store.saveAssetBuffer(sessionId, 'invoice-after', '.svg', DEMO_AFTER_SVG);
+  const beforeImg = store.saveAssetBuffer(sessionId, 'webhook-before', '.svg', DEMO_BEFORE_SVG);
+  const afterImg = store.saveAssetBuffer(sessionId, 'webhook-after', '.svg', DEMO_AFTER_SVG);
 
   const session: DevBriefSession = {
     id: sessionId,
-    title: 'Support Partial Credit Memos across Python Billing and new C# Settlement API',
-    pbiId: 'PBI-48210',
-    pbiUrl: resolveWorkItemUrl('PBI-48210', undefined, store.getConfig()),
+    title: 'Rate-Limited Webhook Delivery with Exponential Backoff & Dead-Letter Queue',
+    pbiId: 'TASK-1042',
+    pbiUrl: resolveWorkItemUrl('TASK-1042', undefined, store.getConfig()),
     workspacePath: workspacePath || process.cwd(),
     phase: 'review',
     createdAt: now,
     updatedAt: now,
     specApprovedAt: now,
     humanNotes:
-      'Before opening PR: double-check staging erp_export_map migration order and confirm QA can test two sequential partial credits on the same invoice.',
+      'Before opening PR: double-check Redis TTL on per-tenant rate limiter keys and confirm DLQ replay enforces the same HMAC signature header.',
     activityLog: [
-      { ts: now, actor: 'agent', summary: 'Attached Before/After portal screenshots & Billing DB SQL proof' },
-      { ts: now, actor: 'agent', summary: 'Published 3 Decision-First review cards (including C# -> Python Stack Bridge)' },
+      { ts: now, actor: 'agent', summary: 'Attached Before/After console screenshots & DB verification query' },
+      { ts: now, actor: 'agent', summary: 'Published 3 Decision-First review cards (including cross-stack Go bridge)' },
       { ts: now, actor: 'human', summary: 'Approved Context, Open Questions, and 2 Blast Radius invariants' },
-      { ts: now, actor: 'agent', summary: 'Created PBI-48210 onboarding briefing with AS-IS/TO-BE diagrams' },
+      { ts: now, actor: 'agent', summary: 'Created TASK-1042 onboarding briefing with AS-IS/TO-BE diagrams' },
     ],
     overview: {
-      tldr: 'Adds support for crediting part of an invoice via a Partial Credit Memo. Requests enter the new C# Settlement API, persist atomically using the Outbox pattern, and asynchronously recalculate the balance in the existing Python Billing Worker.',
-      businessGoal: 'Customer support needs to issue partial fee adjustments without voiding and re-issuing entire invoices, which currently breaks accounting reconciliation.',
-      whyNow: 'A major B2B customer migrates to the new billing platform next sprint and is blocked without partial credit support.',
+      tldr: 'Moves outbound webhook dispatch from synchronous HTTP calls inside the TypeScript API gateway to an asynchronous Go delivery worker backed by a Token Bucket rate limiter and a Dead-Letter Queue (DLQ) for safe replay.',
+      businessGoal: 'Partner endpoints frequently return HTTP 429 during traffic spikes, causing dropped webhook events and manual support escalations.',
+      whyNow: 'Traffic doubled last month and several enterprise partners require guaranteed at-least-once webhook delivery with self-service replay.',
       affectedServices: [
-        'repos/settlement-api (C#)',
-        'repos/billing-worker (Python)',
-        'repos/portal-web (React)',
-        'repos/erp-sync-job (Python)',
-        'repos/notification-service (Python)',
-        'repos/shared-event-contracts (JSON Schema)',
+        'services/api-gateway (TypeScript)',
+        'services/webhook-worker (Go)',
+        'apps/admin-dashboard (React)',
+        'packages/event-schemas (JSON Schema)',
+        'infra/redis-ratelimit (Redis)',
+        'services/audit-logger (TypeScript)',
       ],
       relevantDocs: [
-        { path: 'docs/specs/invoicing-lifecycle.md', startLine: 1, endLine: 95, note: 'Invoice statuses and valid state transitions' },
-        { path: 'docs/architecture/event-contracts.md', startLine: 40, endLine: 112, note: 'RabbitMQ event payload contracts' },
+        { path: 'docs/architecture/webhooks.md', startLine: 1, endLine: 88, note: 'Outbound signing and delivery guarantees' },
+        { path: 'docs/specs/queue-contracts.md', startLine: 25, endLine: 94, note: 'Message envelope format and retry policy' },
       ],
       asIsMermaid: `flowchart LR
-  UI["Portal UI"] -->|"POST /credits (full only)"| PY["billing-worker (Python)"]
-  PY -->|"UPDATE invoices SET status=CREDITED"| DB[("Billing DB")]
-  PY -.->|"422 if amount != total"| UI`,
+  API["api-gateway (TS)"] -->|"sync POST (no limit)"| EXT["Partner Endpoint"]
+  EXT -.->|"429 / Timeout -> dropped"| API`,
       toBeMermaid: `flowchart LR
-  UI["Portal UI"] -->|"POST /v2/credits (partial ok)"| CS["settlement-api (C#)"]
-  CS -->|"TX: insert credit + Outbox"| SDB[("Settlement DB")]
-  CS -->|"CreditAppliedEvent (RabbitMQ)"| PY["billing-worker (Python)"]
-  PY -->|"recalc balance_due & status"| DB[("Billing DB")]`,
+  API["api-gateway (TS)"] -->|"TX: insert event + Outbox"| DB[("Primary DB")]
+  DB -->|"enqueue"| Q["Queue"]
+  Q --> WRK["webhook-worker (Go)"]
+  WRK -->|"Token Bucket check"| REDIS[("Redis")]
+  WRK -->|"POST + backoff"| EXT["Partner Endpoint"]
+  WRK -.->|"after 5 retries"| DLQ[("Dead-Letter Queue")]`,
       updatedAt: now,
     },
     walkthrough: [
       {
         id: 'step-1',
         order: 1,
-        title: 'Entry point: why requests now hit C# Settlement API instead of Python',
-        service: 'repos/settlement-api',
+        title: 'API Gateway decouples event creation from HTTP delivery',
+        service: 'services/api-gateway',
         simpleExplanation:
-          'Previously all credit logic lived inside the Python billing-worker, but financial write operations are moving into the dedicated C# settlement-api. When an agent clicks "Apply Partial Credit", the UI sends the amount and invoiceId to the new C# endpoint, which checks that the amount does not exceed Balance Due and records the credit.',
+          'Previously the API gateway sent HTTP requests to partner URLs directly inside the request lifecycle. Now it stores the webhook event in an Outbox table inside the same database transaction and immediately returns HTTP 202 Accepted.',
         whyItMatters:
-          'If validation only ran on the frontend or missed concurrent clicks, two simultaneous requests could credit more than the invoice total and drive the balance negative.',
+          'A slow or unreachable partner server can no longer stall API gateway threads or cause database writes and webhook notifications to drift out of sync.',
         technicalDetails:
-          'CreditsController dispatches ApplyCreditCommand via MediatR, enforces IdempotencyKey, and runs an EF Core transaction guarded by optimistic concurrency (RowVersion).',
+          'WebhookDispatcher.enqueue() writes to webhook_outbox with an IdempotencyKey (UUIDv7) inside the active Postgres transaction.',
         codeRefs: [
-          { path: 'repos/settlement-api/Controllers/CreditsController.cs', startLine: 28, endLine: 74, symbol: 'ApplyPartialCredit' },
+          { path: 'services/api-gateway/src/webhooks/dispatcher.ts', startLine: 18, endLine: 64, symbol: 'enqueueEvent' },
         ],
-        relatedTerms: ['Partial Credit Memo', 'IdempotencyKey', 'Outbox'],
+        relatedTerms: ['Outbox', 'IdempotencyKey'],
         humanUnderstood: true,
       },
       {
         id: 'step-2',
         order: 2,
-        title: 'How C# reliably hands off the event to Python via Outbox',
-        service: 'repos/settlement-api',
+        title: 'Go worker enforces per-endpoint Token Bucket rate limits',
+        service: 'services/webhook-worker',
         simpleExplanation:
-          'Instead of publishing directly to RabbitMQ right after writing to SQL, the C# service inserts a CreditAppliedEvent row into an Outbox table inside the exact same database transaction. A background worker reads that table and publishes to RabbitMQ. Cause and effect: if the broker blips, database state and events never drift out of sync.',
+          'The Go delivery worker pulls queued events and checks a Redis Token Bucket before calling the partner endpoint. If a partner allows 60 requests/minute, excess deliveries are delayed smoothly instead of triggering 429 bursts.',
         whyItMatters:
-          'Guarantees Python eventually receives the event, but also means at-least-once delivery — so the Python consumer MUST safely ignore duplicate deliveries.',
+          'Prevents one noisy tenant from saturating partner limits or starving other tenants sharing the worker pool.',
         technicalDetails:
-          'Uses OutboxMessage entity in SettlementDbContext; a hosted BackgroundService publishes batches of 50 messages every 2 seconds.',
+          'Uses a single atomic Redis Lua script in limiter/bucket.go so concurrent worker goroutines never race on token counts.',
         codeRefs: [
-          { path: 'repos/settlement-api/Infrastructure/OutboxPublisher.cs', startLine: 15, endLine: 68, symbol: 'PublishBatchAsync' },
+          { path: 'services/webhook-worker/internal/limiter/bucket.go', startLine: 22, endLine: 79, symbol: 'Allow' },
         ],
-        relatedTerms: ['Outbox', 'IdempotencyKey'],
+        relatedTerms: ['Token Bucket', 'Dead-Letter Queue'],
         humanUnderstood: false,
       },
       {
         id: 'step-3',
         order: 3,
-        title: 'What changes inside the existing Python billing-worker',
-        service: 'repos/billing-worker',
+        title: 'Exhausted retries land in the Dead-Letter Queue for replay',
+        service: 'services/webhook-worker',
         simpleExplanation:
-          'The Python worker consumes CreditAppliedEvent, checks credit_id to make sure it has not been applied yet, subtracts the credit from balance_due, and transitions the invoice to PARTIALLY_CREDITED (if balance > 0) or CREDITED (if balance == 0).',
+          'If delivery fails 5 times with exponential backoff (10s, 30s, 2m, 10m, 30m), the worker writes the payload and last HTTP error into the Dead-Letter Queue (DLQ) table so operators can inspect and replay it from the Admin Dashboard.',
         whyItMatters:
-          'Legacy reporting and the nightly ERP reconciliation job still read the invoices table in Billing DB — so Python remains the reporting source of truth during migration.',
+          'Zero silent data loss during partner outages, and support can replay failed events with one click once the partner recovers.',
         technicalDetails:
-          'Added handle_credit_applied in consumers/credit_consumer.py; applied_credits table enforces UNIQUE(credit_id) for idempotency.',
+          'dlq_events stores payload_json, last_status_code, attempts, and replayed_at; replay re-enqueues with the original event_id.',
         codeRefs: [
-          { path: 'repos/billing-worker/app/consumers/credit_consumer.py', startLine: 42, endLine: 110, symbol: 'handle_credit_applied' },
+          { path: 'services/webhook-worker/internal/delivery/dlq.go', startLine: 14, endLine: 62, symbol: 'MoveToDLQ' },
         ],
-        relatedTerms: ['Partial Credit Memo', 'Balance Due'],
+        relatedTerms: ['Dead-Letter Queue', 'IdempotencyKey'],
         humanUnderstood: false,
       },
     ],
     glossary: [
       {
-        term: 'Partial Credit Memo',
-        shortDef: 'A credit adjustment reducing an issued invoice without voiding the entire invoice.',
+        term: 'Token Bucket',
+        shortDef: 'Rate-limiting algorithm that refills tokens at a steady rate while allowing short bursts.',
         beginnerExplanation:
-          'An accounting record that lowers the payable balance on an existing invoice by a specified amount (e.g., -$300 off $1,250) while preserving the original invoice trail.',
-        analogy: 'Like refunding one item on a receipt while keeping the rest of the order active.',
-        whereUsed: 'settlement-api, billing-worker, portal-web',
+          'Imagine a bucket that holds up to N tokens and gains R tokens per second. Each outbound webhook removes 1 token; if the bucket is empty, the delivery waits until a token refills.',
+        analogy: 'Like an arcade machine that hands you 1 coin per second up to a maximum pocket size of 10 coins.',
+        whereUsed: 'services/webhook-worker/internal/limiter/bucket.go',
       },
       {
         term: 'Outbox',
-        shortDef: 'Pattern for guaranteed event delivery via a table written in the same DB transaction.',
+        shortDef: 'Pattern for reliable event publishing by writing to a table inside the same SQL transaction.',
         beginnerExplanation:
-          'Instead of a DB commit plus a separate network call to the message broker (where one can fail), both business data and the outgoing event are written in one SQL transaction. A background relay later forwards rows to RabbitMQ.',
-        analogy: 'In Python: writing a row to an outbox_events table inside `with session.begin():` instead of calling `celery.delay()` directly inside the HTTP handler.',
-        whereUsed: 'repos/settlement-api/Infrastructure/OutboxPublisher.cs',
+          'Instead of committing to SQL and making a separate network call to the queue (where one can fail), both domain data and the outgoing event are saved atomically in one transaction.',
+        analogy: 'Like dropping a letter into your office outbox tray before finishing a task, rather than walking to the post office mid-task.',
+        whereUsed: 'services/api-gateway/src/webhooks/dispatcher.ts',
+      },
+      {
+        term: 'Dead-Letter Queue',
+        shortDef: 'Dedicated storage for messages that repeatedly failed delivery after all retries.',
+        beginnerExplanation:
+          'Instead of dropping failed events or retrying them forever and blocking healthy traffic, exhausted messages are moved to a safe holding table for inspection and replay.',
+        analogy: 'Like undeliverable mail held at the post office counter until the address is fixed.',
+        whereUsed: 'services/webhook-worker, apps/admin-dashboard',
       },
       {
         term: 'IdempotencyKey',
-        shortDef: 'Unique client-generated key preventing duplicate charges/credits on retries.',
+        shortDef: 'Stable unique identifier allowing receivers to safely ignore duplicate deliveries.',
         beginnerExplanation:
-          'The client attaches a UUID per user click. If the network drops and the request is retried, the server recognizes the key and returns the original outcome instead of creating a second credit.',
-        analogy: 'Like `INSERT ... ON CONFLICT DO NOTHING` keyed by `request_id`.',
-        whereUsed: 'X-Idempotency-Key header in settlement-api',
-      },
-      {
-        term: 'Balance Due',
-        shortDef: 'Remaining unpaid amount on an invoice after payments and credits.',
-        beginnerExplanation:
-          'Calculated as `total_amount - paid_amount - credited_amount`. Must never drop below 0.',
-        whereUsed: 'Billing DB -> invoices table',
+          'Attached as an X-Webhook-Event-Id header so if a retry or manual replay sends the same event twice, the partner can deduplicate it safely.',
+        whereUsed: 'HTTP header X-Webhook-Event-Id',
       },
     ],
     blastRadius: [
       {
         id: 'br-1',
-        service: 'repos/billing-worker',
-        area: 'Nightly ERP Export Job',
+        service: 'services/api-gateway',
+        area: 'HMAC-SHA256 Webhook Payload Signing',
         riskLevel: 'critical',
-        howItCurrentlyWorks: 'Exports invoices with status IN (PAID, CREDITED). PARTIALLY_CREDITED did not exist before.',
-        whatCouldBreak: 'If the ERP export skips or crashes on the new status, finance reconciliation will miss partially credited invoices.',
-        invariant: 'PARTIALLY_CREDITED invoices MUST be exported to ERP with net_amount = balance_due without breaking the parser.',
-        dbOrApiEvidence: 'Verified in staging DB: erp_export_map uses an explicit status whitelist — PARTIALLY_CREDITED must be added.',
-        codeRefs: [{ path: 'repos/billing-worker/app/jobs/erp_export.py', startLine: 88, endLine: 134 }],
+        howItCurrentlyWorks: 'Gateway signs raw JSON bytes with the endpoint secret in header X-Signature-256.',
+        whatCouldBreak: 'If re-serializing JSON inside the Go worker changes key ordering or whitespace, partner signature verification will fail.',
+        invariant: 'The exact raw JSON payload bytes persisted in webhook_outbox MUST be signed and transmitted unmodified (including during DLQ replay).',
+        dbOrApiEvidence: 'Verified in contract test suite: partners verify HMAC over exact HTTP request body bytes.',
+        codeRefs: [{ path: 'services/api-gateway/src/webhooks/signer.ts', startLine: 10, endLine: 38 }],
         humanApproved: true,
       },
       {
         id: 'br-2',
-        service: 'repos/billing-worker',
-        area: 'Existing 100% Full Credit Flow',
+        service: 'services/audit-logger',
+        area: 'Delivery Audit Metrics Dashboard',
         riskLevel: 'high',
-        howItCurrentlyWorks: 'Crediting 100% transitions the invoice to CREDITED and triggers a final credit-memo PDF email.',
-        whatCouldBreak: 'Refactoring the handler could break PDF generation for full credits or mistakenly send a final PDF on partial credits.',
-        invariant: 'Full credit (balance_due == 0) still moves to CREDITED and sends the final PDF; partial credit does NOT send the final PDF.',
-        codeRefs: [{ path: 'repos/billing-worker/app/services/notifications.py', startLine: 12, endLine: 48 }],
+        howItCurrentlyWorks: 'Audit logger counts webhook_delivered and webhook_failed events emitted by the gateway.',
+        whatCouldBreak: 'Moving HTTP delivery to the Go worker without emitting the same metric event names would make delivery dashboards drop to zero.',
+        invariant: 'webhook-worker MUST emit webhook_delivered and webhook_failed events using the exact existing schema.',
+        codeRefs: [{ path: 'services/audit-logger/src/consumers/webhookMetrics.ts', startLine: 15, endLine: 52 }],
         humanApproved: true,
       },
     ],
     openQuestions: [
       {
         id: 'oq-1',
-        question: 'Can multiple partial credit memos be applied sequentially to the same invoice?',
-        context: 'The PBI describes a single partial credit, but the DB schema does not restrict multiple credits per invoice.',
-        agentDefaultAssumption: 'Yes — allow multiple partial credits as long as cumulative credited_amount <= total_amount.',
+        question: 'Should DLQ events expire automatically after a retention period?',
+        context: 'Retention was not specified in the ticket, and high-volume tenants could accumulate large DLQ tables.',
+        agentDefaultAssumption: 'Retain DLQ events for 14 days, then purge via a daily cleanup job.',
         options: [
-          'Yes, allow multiple until balance reaches 0',
-          'No, maximum one credit memo per invoice',
+          '14-day retention with daily cleanup',
+          '30-day retention',
+          'Keep indefinitely until manually cleared',
         ],
-        impact: 'Affects the UNIQUE index in Settlement DB and remaining-balance validation.',
-        humanAnswer: 'Yes, allow multiple until balance reaches 0',
+        impact: 'Determines index design and scheduled cleanup migration.',
+        humanAnswer: '14-day retention with daily cleanup',
         answeredAt: now,
       },
     ],
     reviewCards: [
       {
         id: 'rev-1',
-        title: 'Optimistic Concurrency & Outbox Transaction in C# Settlement API',
+        title: 'Atomic Redis Token Bucket & Graceful Worker Pool in Go',
         category: 'new_stack_bridge',
         risk: 'critical',
-        service: 'repos/settlement-api',
-        stack: 'C# / .NET 8 (EF Core)',
-        summary: 'CreditMemo and OutboxMessage are persisted in one SaveChangesAsync() call guarded by RowVersion against concurrent requests.',
-        beforeBehavior: '/v2/credits did not exist; partial credits failed with HTTP 422.',
-        afterBehavior: 'Concurrent requests on the same invoice cannot over-credit balance_due; the conflicting request returns 409 Conflict for safe retry.',
-        whyAgentChoseThis: 'Chose EF Core optimistic concurrency (ConcurrencyToken) over pessimistic SELECT FOR UPDATE to avoid holding long Postgres row locks under burst traffic.',
+        service: 'services/webhook-worker',
+        stack: 'Go 1.23 + Redis',
+        summary: 'Bounded goroutine worker pool checks an atomic Redis Lua token bucket and applies jittered exponential backoff before moving exhausted jobs to DLQ.',
+        beforeBehavior: 'No worker existed; outbound webhooks were sent inline from the API gateway without rate limiting.',
+        afterBehavior: 'Concurrent deliveries respect per-endpoint limits without race conditions and cleanly drain in-flight jobs on SIGTERM.',
+        whyAgentChoseThis: 'Used a Redis Lua script instead of GET+SET in Go to guarantee atomicity across multiple worker replicas.',
         stackBridgeNote:
-          'Python / SQLAlchemy mental model: `DbContext` in EF Core maps to `AsyncSession`. Calling `SaveChangesAsync()` automatically wraps all tracked inserts (`CreditMemo` + `OutboxMessage`) in a single atomic transaction just like `async with session.begin():`. `DbUpdateConcurrencyException` is the equivalent of `StaleDataError` with `version_id_col`.',
+          'Mental model for JS/TS developers: Go `chan Job` works like an in-memory bounded async queue; `context.Context` is the equivalent of `AbortSignal` threaded through async calls so graceful shutdown cancels pending waits cleanly; `errgroup` is similar to `Promise.all` with structured cancellation.',
         diffs: [
           {
-            filePath: 'repos/settlement-api/Handlers/ApplyCreditHandler.cs',
-            startLine: 44,
-            language: 'csharp',
-            snippet: `+ if (cmd.Amount <= 0 || cmd.Amount > invoice.BalanceDue)
-+     return Result.Fail("Credit exceeds remaining balance");
-+
-+ invoice.ApplyCredit(cmd.Amount);
-+ _db.CreditMemos.Add(memo);
-+ _db.OutboxMessages.Add(OutboxMessage.From(new CreditAppliedEvent(memo.Id, invoice.Id, cmd.Amount)));
-+ await _db.SaveChangesAsync(ct); // single atomic SQL transaction`,
+            filePath: 'services/webhook-worker/internal/delivery/worker.go',
+            startLine: 52,
+            language: 'go',
+            snippet: `+ allowed, retryAfter, err := w.limiter.Allow(ctx, job.EndpointID, job.RateLimitPerMin)
++ if err != nil {
++     return fmt.Errorf("rate limiter check: %w", err)
++ }
++ if !allowed {
++     return w.queue.RequeueAfter(ctx, job, retryAfter)
++ }
++ return w.deliverWithSignature(ctx, job) // preserves raw payload bytes`,
           },
         ],
-        codeRefs: [{ path: 'repos/settlement-api/Handlers/ApplyCreditHandler.cs', startLine: 44, endLine: 68 }],
+        codeRefs: [{ path: 'services/webhook-worker/internal/delivery/worker.go', startLine: 52, endLine: 74 }],
         humanVerdict: 'pending',
         updatedAt: now,
       },
       {
         id: 'rev-2',
-        title: 'Updated status whitelist in nightly ERP export (Python)',
-        category: 'business_logic',
+        title: 'Preserve exact raw JSON bytes in Outbox for HMAC signature stability',
+        category: 'security',
         risk: 'high',
-        service: 'repos/billing-worker',
-        stack: 'Python',
-        summary: 'Added PARTIALLY_CREDITED to the export filter and updated net_amount calculation.',
-        beforeBehavior: 'Only PAID and CREDITED were exported; net_amount used total_amount.',
-        afterBehavior: 'PARTIALLY_CREDITED is exported with net_amount = balance_due.',
-        whyAgentChoseThis: 'Directly enforces approved invariant br-1 so accounting exports stay accurate.',
+        service: 'services/api-gateway',
+        stack: 'TypeScript',
+        summary: 'Stores pre-serialized payload_raw TEXT column instead of JSONB so Postgres never reorders JSON keys before HMAC signing.',
+        beforeBehavior: 'Payload was serialized once inline right before fetch().',
+        afterBehavior: 'Exact UTF-8 payload string is stored and reused verbatim across retries and DLQ replays.',
+        whyAgentChoseThis: 'Enforces approved invariant br-1 (Postgres JSONB normalizes whitespace and key order, which would invalidate partner HMAC checks).',
         diffs: [
           {
-            filePath: 'repos/billing-worker/app/jobs/erp_export.py',
-            startLine: 91,
-            language: 'python',
-            snippet: `- EXPORTABLE_STATUSES = {"PAID", "CREDITED"}
-+ EXPORTABLE_STATUSES = {"PAID", "CREDITED", "PARTIALLY_CREDITED"}
-  ...
-- net_amount = invoice.total_amount if invoice.status == "PAID" else Decimal("0.00")
-+ net_amount = invoice.balance_due if invoice.status != "CREDITED" else Decimal("0.00")`,
+            filePath: 'services/api-gateway/src/webhooks/dispatcher.ts',
+            startLine: 29,
+            language: 'typescript',
+            snippet: `- const payload = event.data; // stored as JSONB
++ const payloadRaw = JSON.stringify(event.data); // exact bytes preserved for HMAC
++ const signature = signHmacSha256(endpoint.secret, payloadRaw);
++ await tx.insert(webhookOutbox).values({ id: eventId, payloadRaw, signature });`,
           },
         ],
-        codeRefs: [{ path: 'repos/billing-worker/app/jobs/erp_export.py', startLine: 91, endLine: 112 }],
+        codeRefs: [{ path: 'services/api-gateway/src/webhooks/dispatcher.ts', startLine: 29, endLine: 44 }],
         humanVerdict: 'pending',
         updatedAt: now,
       },
       {
         id: 'rev-3',
-        title: 'C# DTOs, mappings, and DI registration (boilerplate)',
+        title: 'Config struct wiring, DTO types, and health endpoint (boilerplate)',
         category: 'boilerplate',
         risk: 'low',
-        service: 'repos/settlement-api',
-        stack: 'C# / .NET 8',
-        summary: 'Standard Program.cs DI wiring, request/response records, and FluentValidation rules.',
+        service: 'services/webhook-worker',
+        stack: 'Go 1.23',
+        summary: 'Environment variable parsing, struct tags, and standard /health JSON handler.',
         afterBehavior: 'Pure plumbing with no business logic — safe to skip during review.',
         diffs: [],
-        codeRefs: [{ path: 'repos/settlement-api/Program.cs', startLine: 18, endLine: 34 }],
+        codeRefs: [{ path: 'services/webhook-worker/cmd/worker/main.go', startLine: 14, endLine: 42 }],
         humanVerdict: 'approved',
         updatedAt: now,
       },
@@ -285,23 +287,23 @@ export function seedDemoSession(store: SessionStore, workspacePath?: string): De
     verificationScenarios: [
       {
         id: 'ver-1',
-        title: 'Apply -$300 partial credit to $1,250 invoice via local Billing Portal',
+        title: 'Burst of 120 events throttled to 60/min and failed endpoint routed to DLQ + replayed',
         kind: 'feature',
-        service: 'portal-web + settlement-api + billing-worker',
+        service: 'api-gateway + webhook-worker + admin-dashboard',
         steps: [
-          'Start settlement-api, billing-worker, RabbitMQ, and portal-web locally',
-          'Open invoice INV-88412 ($1,250.00) and apply a $300.00 partial credit',
-          'Verify portal UI, API response, and synced balance in Billing DB',
+          'Start api-gateway, webhook-worker, Redis, and admin-dashboard locally',
+          'Send a burst of 120 events to endpoint #WH-204 configured at 60 req/min',
+          'Simulate 5 consecutive 503 responses, verify event appears in DLQ, then click Replay',
         ],
-        expectedOutcome: 'Status becomes PARTIALLY_CREDITED, Balance Due = $950.00, Billing DB row synced.',
-        actualOutcome: 'Verified in browser and DB: Balance Due = $950.00, Outbox delivered in 42ms.',
+        expectedOutcome: 'Rate stays <= 60/min, exhausted event lands in dlq_events, manual replay delivers with HTTP 200.',
+        actualOutcome: 'Verified locally: bursts smoothed to 60/min, DLQ row recorded, replay delivered in 38ms.',
         status: 'passed',
         evidence: [
           {
             id: 'ev-demo-1',
             kind: 'before_after',
-            title: 'Portal UI: Before (HTTP 422) → After (PARTIALLY_CREDITED)',
-            description: 'Local browser captures before and after implementing PBI-48210.',
+            title: 'Webhook Console: Before (Dropped 429) → After (Queued + DLQ Replay)',
+            description: 'Local browser captures before and after implementing TASK-1042.',
             beforeAssetFile: beforeImg,
             assetFile: afterImg,
             createdAt: now,
@@ -309,13 +311,13 @@ export function seedDemoSession(store: SessionStore, workspacePath?: string): De
           {
             id: 'ev-demo-2',
             kind: 'db_query',
-            title: 'Billing DB verification after event consumption',
-            content: `SELECT invoice_no, status, total_amount, credited_amount, balance_due
-FROM billing.invoices
-WHERE invoice_no = 'INV-88412';
+            title: 'DLQ table verification after replay',
+            content: `SELECT delivery_id, endpoint_id, attempts, last_status_code, replayed_at IS NOT NULL AS replayed
+FROM public.dlq_events
+WHERE delivery_id = 'dlv_99104';
 
 -- Result:
--- INV-88412 | PARTIALLY_CREDITED | 1250.00 | 300.00 | 950.00`,
+-- dlv_99104 | WH-204 | 5 | 503 | true`,
             createdAt: now,
           },
         ],
@@ -324,24 +326,24 @@ WHERE invoice_no = 'INV-88412';
       },
       {
         id: 'ver-2',
-        title: 'Regression: 100% full credit still transitions to CREDITED and sends PDF',
+        title: 'Regression: HMAC-SHA256 signature matches exact payload bytes on both initial send & replay',
         kind: 'regression',
-        service: 'repos/billing-worker',
-        linkedBlastRadiusId: 'br-2',
+        service: 'services/api-gateway + services/webhook-worker',
+        linkedBlastRadiusId: 'br-1',
         steps: [
-          'Apply a full $500.00 credit memo to invoice INV-88415',
-          'Check invoice status and mock SMTP/notification worker log',
+          'Capture X-Signature-256 header and raw body on initial delivery and on DLQ replay',
+          'Verify both pass partner HMAC verifier with identical digest',
         ],
-        expectedOutcome: 'Status = CREDITED, Balance Due = $0.00, final PDF queued exactly once.',
-        actualOutcome: 'Status = CREDITED, log confirms 1 final_credit_memo.pdf queued.',
+        expectedOutcome: 'Both initial and replayed requests produce byte-identical body and valid X-Signature-256.',
+        actualOutcome: 'Verified: digest sha256=8f4c...e91a matched on both attempts.',
         status: 'passed',
         evidence: [
           {
             id: 'ev-demo-3',
             kind: 'log',
-            title: 'billing-worker log for full credit regression',
-            content: `[INFO] credit_consumer: applied credit_id=cr_9921 invoice=INV-88415 delta=500.00 new_balance=0.00
-[INFO] notifications: invoice=INV-88415 reached CREDITED -> queued final_credit_memo.pdf`,
+            title: 'Mock partner receiver signature verification log',
+            content: `[INFO] receiver: delivery=dlv_99104 attempt=1 hmac_valid=true bytes=412
+[INFO] receiver: delivery=dlv_99104 attempt=replay hmac_valid=true bytes=412`,
             createdAt: now,
           },
         ],
@@ -352,11 +354,11 @@ WHERE invoice_no = 'INV-88412';
     docUpdates: [
       {
         id: 'doc-1',
-        docPath: 'docs/specs/invoicing-lifecycle.md',
-        section: 'Invoice Statuses',
-        reason: 'Added PARTIALLY_CREDITED status and transition rule to CREDITED when balance_due reaches 0.',
+        docPath: 'docs/architecture/webhooks.md',
+        section: 'Retry & Dead-Letter Queue Policy',
+        reason: 'Documented new 5-step exponential backoff schedule, 14-day DLQ retention, and raw-byte HMAC preservation.',
         proposedChange:
-          'Add `PARTIALLY_CREDITED` to the status table, update the state transition diagram, and note the ERP export rule.',
+          'Add retry schedule table, Redis Token Bucket configuration notes, and DLQ replay endpoint contract.',
         status: 'proposed',
       },
     ],
@@ -365,13 +367,13 @@ WHERE invoice_no = 'INV-88412';
         id: 'fb-demo-1',
         targetType: 'walkthrough',
         targetId: 'step-2',
-        targetLabel: 'Step 2: Outbox',
+        targetLabel: 'Step 2: Token Bucket',
         kind: 'explain_simpler',
-        message: 'What happens if the Python worker crashes halfway through handling CreditAppliedEvent?',
+        message: 'What happens if Redis restarts while the worker is running?',
         createdAt: now,
         status: 'answered',
         agentReply:
-          'RabbitMQ will not receive an ACK and will redeliver the same message after a few seconds. Because Python updates the invoice balance and inserts into `applied_credits (UNIQUE credit_id)` inside one SQL transaction, a mid-flight crash rolls back cleanly and the retry applies the credit exactly once.',
+          'If Redis is temporarily unreachable, `limiter.Allow()` returns an error and the worker requeues the job with a short backoff instead of dropping it or bypassing the partner rate limit. Once Redis is back, fresh buckets initialize automatically.',
         repliedAt: now,
       },
     ],
@@ -379,75 +381,72 @@ WHERE invoice_no = 'INV-88412';
 
   store.saveSession(session);
 
-  // Sync glossary into persistent workspace glossary & mark one basic term as already known
   store.syncGlossaryTerms(session.glossary);
-  store.setGlossaryTermKnown('Balance Due', true);
+  store.setGlossaryTermKnown('IdempotencyKey', true);
 
-  // Seed persistent Living Service Cards so the Services Knowledge Base is immediately rich
   store.upsertServiceCard({
-    id: 'settlement-api',
-    name: 'settlement-api',
-    repoPath: 'repos/settlement-api',
-    stacks: ['C# / .NET 8', 'EF Core', 'PostgreSQL', 'RabbitMQ'],
-    purpose: 'Financial write service handling credit memos, settlements, and idempotent ledger mutations.',
+    id: 'api-gateway',
+    name: 'api-gateway',
+    repoPath: 'services/api-gateway',
+    stacks: ['TypeScript', 'Node.js', 'PostgreSQL'],
+    purpose: 'Public API entry point handling authentication, validation, and transactional webhook outbox writes.',
     keyFlows: [
-      'POST /v2/credits -> ApplyCreditHandler -> OutboxMessage -> RabbitMQ',
-      'OutboxPublisher BackgroundService polls every 2s in batches of 50',
+      'POST /events -> transactionally writes domain row + webhook_outbox',
+      'Signs raw JSON payload bytes with endpoint HMAC secret',
     ],
-    databasesAndTables: ['SettlementDB: credit_memos, outbox_messages, invoice_snapshots'],
-    dependsOn: ['PostgreSQL (SettlementDB)', 'RabbitMQ'],
-    usedBy: ['portal-web', 'billing-worker (via CreditAppliedEvent)'],
+    databasesAndTables: ['PrimaryDB: webhook_endpoints, webhook_outbox'],
+    dependsOn: ['PostgreSQL'],
+    usedBy: ['admin-dashboard', 'External API clients'],
     gotchas: [
-      'Requires X-Idempotency-Key header on all write endpoints or returns 400.',
-      'Optimistic concurrency uses RowVersion — callers must handle 409 Conflict.',
+      'Never store webhook payloads in JSONB — Postgres key reordering breaks partner HMAC-SHA256 verification.',
     ],
-    localRunCommand: 'dotnet run --project repos/settlement-api/Settlement.Api.csproj',
-    healthUrl: 'http://127.0.0.1:5050/health',
-    ownerTeam: 'Payments Platform',
+    localRunCommand: 'cd services/api-gateway && npm run dev',
+    healthUrl: 'http://127.0.0.1:4000/health',
+    ownerTeam: 'Platform API',
     linkSessionId: sessionId,
   });
 
   store.upsertServiceCard({
-    id: 'billing-worker',
-    name: 'billing-worker',
-    repoPath: 'repos/billing-worker',
-    stacks: ['Python 3.12', 'SQLAlchemy', 'RabbitMQ', 'Celery'],
-    purpose: 'Core billing ledger consumer, invoice state machine, PDF notifications, and nightly ERP export.',
+    id: 'webhook-worker',
+    name: 'webhook-worker',
+    repoPath: 'services/webhook-worker',
+    stacks: ['Go 1.23', 'Redis', 'PostgreSQL'],
+    purpose: 'Asynchronous outbound webhook dispatcher with per-endpoint Token Bucket rate limiting and DLQ routing.',
     keyFlows: [
-      'CreditAppliedEvent consumer -> recalculates balance_due & status',
-      'Nightly erp_export.py job -> syncs PAID/CREDITED/PARTIALLY_CREDITED invoices',
+      'Queue consumer -> Redis Token Bucket -> HTTP POST with exponential backoff',
+      'Moves events failing 5 retries into dlq_events for operator replay',
     ],
-    databasesAndTables: ['BillingDB: invoices, applied_credits (UNIQUE credit_id), erp_export_map'],
-    dependsOn: ['PostgreSQL (BillingDB)', 'RabbitMQ', 'SMTP / Notification Service'],
-    usedBy: ['ERP Finance Pipeline', 'Reporting BI'],
+    databasesAndTables: ['PrimaryDB: dlq_events, webhook_deliveries', 'Redis: rl:endpoint:*'],
+    dependsOn: ['Redis', 'PostgreSQL', 'audit-logger'],
+    usedBy: ['Partner Integrations', 'admin-dashboard (replay)'],
     gotchas: [
-      'erp_export_map has a strict status whitelist — adding any new invoice status requires updating erp_export.py.',
-      'Full credit (balance_due == 0) triggers final_credit_memo.pdf; partial credits MUST NOT trigger it.',
+      'Graceful shutdown waits up to 15s for in-flight HTTP deliveries before cancelling contexts.',
+      'Must keep emitting webhook_delivered / webhook_failed metric events for audit-logger.',
     ],
-    localRunCommand: 'cd repos/billing-worker && uvicorn app.main:app --port 8001 --reload',
-    healthUrl: 'http://127.0.0.1:8001/health',
-    ownerTeam: 'Billing Core',
+    localRunCommand: 'cd services/webhook-worker && go run ./cmd/worker',
+    healthUrl: 'http://127.0.0.1:8085/health',
+    ownerTeam: 'Integrations',
     linkSessionId: sessionId,
   });
 
   store.upsertServiceCard({
-    id: 'portal-web',
-    name: 'portal-web',
-    repoPath: 'repos/portal-web',
+    id: 'admin-dashboard',
+    name: 'admin-dashboard',
+    repoPath: 'apps/admin-dashboard',
     stacks: ['React', 'TypeScript', 'Vite'],
-    purpose: 'Internal operations & customer support billing portal for managing invoices and issuing credits.',
+    purpose: 'Operations UI for inspecting webhook delivery health, configuring endpoint rate limits, and replaying DLQ items.',
     keyFlows: [
-      'Invoice Detail view -> Apply Partial Credit modal -> POST /v2/credits',
+      'Endpoint Detail view -> Failed Deliveries (DLQ) -> Replay Event',
     ],
-    databasesAndTables: ['None (calls settlement-api and billing-worker APIs)'],
-    dependsOn: ['settlement-api', 'billing-worker'],
-    usedBy: ['Support & Finance Operations'],
+    databasesAndTables: ['None (calls api-gateway endpoints)'],
+    dependsOn: ['api-gateway'],
+    usedBy: ['Support & Developer Experience'],
     gotchas: [
-      'Always generates a fresh UUID X-Idempotency-Key when the credit modal opens, NOT on retry clicks.',
+      'Replay button reuses the original X-Webhook-Event-Id so partner deduplication works cleanly.',
     ],
-    localRunCommand: 'cd repos/portal-web && npm run dev',
+    localRunCommand: 'cd apps/admin-dashboard && npm run dev',
     healthUrl: 'http://127.0.0.1:5174',
-    ownerTeam: 'Billing UI',
+    ownerTeam: 'Developer Experience',
     linkSessionId: sessionId,
   });
 

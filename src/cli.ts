@@ -79,7 +79,7 @@ Usage:
       Create .cursor/rules/devbrief-workflow.mdc and register "devbrief" in .cursor/mcp.json.
 
   devbrief demo [--port 4310] [--no-open]
-      Seed a realistic Python + C# monorepo demo PBI session and launch the Web UI.
+      Seed a realistic multi-service demo session and launch the Web UI.
 
   devbrief status [--port 4310] [--data-dir <path>]
       Show storage path, UI server status, and active sessions.
@@ -87,7 +87,7 @@ Usage:
 Environment variables:
   DEVBRIEF_PORT                  Local UI port (default: 4310)
   DEVBRIEF_DATA_DIR              Custom session storage directory (default: ~/.devbrief/data)
-  DEVBRIEF_WORKITEM_URL_TEMPLATE Optional custom DevOps/Jira URL template (e.g. https://devops.corp.com/Org/Proj/_workitems/edit/{num})
+  DEVBRIEF_WORKITEM_URL_TEMPLATE Optional issue tracker URL template (e.g. https://tracker.example.com/issues/{id})
 `);
 }
 
@@ -188,7 +188,7 @@ async function main(): Promise<void> {
       );
       console.log('\nNext steps:');
       console.log('  1. Restart Cursor (or reload MCP servers in Cursor Settings -> MCP).');
-      console.log('  2. Ask Cursor: "Start PBI #12345 using devbrief — onboard me into the context first"');
+      console.log('  2. Ask your agent: "Start task #1042 using devbrief — onboard me into the context first"');
       return;
     }
 
